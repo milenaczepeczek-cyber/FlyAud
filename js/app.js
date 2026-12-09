@@ -34,7 +34,6 @@
   let boardroomMode = false;
   let startTab = 'overview'; // 'overview' | 'progress'
   let startAreaFilter = 'all'; // 'all' | 'alerts' | 'recurring'
-  let startDeptFilter = 'all';
   let startAuditTypeFilter = 'all';
   let expandedStartZoneId = null;
   let expandedZoneKpi = { zoneId: null, deptId: null };
@@ -1419,25 +1418,13 @@
     const nowHour = new Date().getHours();
     const greetingText = nowHour >= 5 && nowHour < 18 ? 'Dzień dobry' : 'Dobry wieczór';
 
-    // Gather all departments for department filter dropdown
-    const deptSet = new Set(window.FlyAuAuth ? window.FlyAuAuth.DEPARTMENTS : []);
-    state.audits.forEach((a) => {
-      if (a.auditorDepartment) deptSet.add(a.auditorDepartment);
-    });
-    const allDepartments = Array.from(deptSet);
-
     const upcoming3 = state.scheduled
       .filter((s) => s.status === 'planned')
       .sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`))
       .slice(0, 3);
 
-    const allAuditsSortedRaw = [...state.audits].sort((a, b) => new Date(b.completedAt) - new Date(a.completedAt));
-    const allAuditsSorted =
-      startDeptFilter === 'all'
-        ? allAuditsSortedRaw
-        : allAuditsSortedRaw.filter((a) => (a.auditorDepartment || 'Operacje Terminalowe') === startDeptFilter);
-
-    const latestAudit = allAuditsSorted[0] || allAuditsSortedRaw[0] || null;
+    const allAuditsSorted = [...state.audits].sort((a, b) => new Date(b.completedAt) - new Date(a.completedAt));
+    const latestAudit = allAuditsSorted[0] || null;
     const avgCompliance =
       allAuditsSorted.length > 0
         ? Math.round(allAuditsSorted.reduce((sum, a) => sum + Number(a.score || 0), 0) / allAuditsSorted.length)
@@ -1603,14 +1590,6 @@
 
               <div class="flex flex-col sm:items-end gap-2.5 shrink-0">
                 <div class="flex flex-wrap items-center gap-2">
-                  <select
-                    id="start-dept-filter"
-                    title="Filtruj wyniki dashboardu według działu audytującego"
-                    class="px-3 py-1.5 rounded-xl bg-white border border-[#E2E8F0] text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#60A5FA]"
-                  >
-                    <option value="all" ${startDeptFilter === 'all' ? 'selected' : ''}>Wszystkie działy (${allDepartments.length})</option>
-                    ${allDepartments.map((dept) => `<option value="${escapeHtml(dept)}" ${startDeptFilter === dept ? 'selected' : ''}>Dział: ${escapeHtml(dept)}</option>`).join('')}
-                  </select>
                   <div class="aero-tab-track">
                     <button type="button" data-start-view-tab="overview" class="aero-tab px-3 py-1 text-xs ${startTab === 'overview' ? 'active' : ''}">Przegląd</button>
                     <button type="button" data-nav="compare" class="aero-tab px-3 py-1 text-xs">Wskaźniki KPI</button>
@@ -1991,12 +1970,6 @@
         selectedZonesHubId = btn.getAttribute('data-podium-zone') || 'kissfly';
         navigate('zones-hub', { zoneId: selectedZonesHubId });
       });
-    });
-
-    document.getElementById('start-dept-filter')?.addEventListener('change', (e) => {
-      startDeptFilter = e.target.value;
-      renderStartView(container);
-      showToast(startDeptFilter === 'all' ? 'Widok: wszystkie działy audytujące.' : `Filtr działu: ${startDeptFilter}.`, 'info');
     });
 
     container.querySelectorAll('[data-start-type]').forEach((btn) => {
