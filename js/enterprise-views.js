@@ -147,11 +147,11 @@
     const cx = size / 2;
     const cy = size / 2;
     const circ = 2 * Math.PI * r;
-    const gapLen = segList.length > 1 ? 3.5 : 0;
+    const gapLen = segList.length > 5 ? 2 : 3.5;
     const usableCirc = Math.max(10, circ - gapLen * segList.length);
 
-    // Weight segment arc lengths proportionally by score (min 15% share so thin segments stay hoverable)
-    const weights = segList.map((s) => Math.max(25, Number(s.score || 0)));
+    // Weight segment arc lengths proportionally by score (min weight so all segments stay readable & hoverable)
+    const weights = segList.map((s) => Math.max(30, Number(s.score || 0)));
     const totalWeight = Math.max(1, weights.reduce((a, b) => a + b, 0));
 
     let accumLen = 0;

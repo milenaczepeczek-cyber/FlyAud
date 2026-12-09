@@ -9,12 +9,12 @@
     { id: 'ops', label: 'Operacje Terminalowe', badge: 'Operacyjny', colorCls: 'status-info' }
   ];
 
-  // Consistent 4-Department Color System (Lean Blue, Quality Green, BHP Orange, Ops Purple)
+  // Consistent 7-Department Color System (All FlyAu Departments)
   const DEPARTMENTS_PALETTE = [
     {
       id: 'lean',
-      name: 'Dział Lean / 5S',
-      shortName: 'Lean 5S',
+      name: 'Lean & Ciągłe Doskonalenie',
+      shortName: 'Lean / 5S',
       auditPrefix: 'AUDYT LEAN',
       color: '#3B82F6',
       babyAccent: '#60A5FA',
@@ -25,8 +25,8 @@
     },
     {
       id: 'quality',
-      name: 'Dział Jakości (Quality & SLA)',
-      shortName: 'Jakość',
+      name: 'Jakość i ISO',
+      shortName: 'Jakość / ISO',
       auditPrefix: 'AUDYT JAKOŚCI',
       color: '#10B981',
       babyAccent: '#34D399',
@@ -37,7 +37,7 @@
     },
     {
       id: 'bhp',
-      name: 'Dział BHP / EHS',
+      name: 'BHP / EHS',
       shortName: 'BHP / EHS',
       auditPrefix: 'AUDYT BHP/EHS',
       color: '#F59E0B',
@@ -49,7 +49,7 @@
     },
     {
       id: 'ops',
-      name: 'Dział Operacji Lotniczych',
+      name: 'Operacje Terminalowe',
       shortName: 'Operacje',
       auditPrefix: 'AUDYT OPERACYJNY',
       color: '#8B5CF6',
@@ -58,18 +58,73 @@
       softBorder: '#DDD6FE',
       textColor: '#6D28D9',
       defaultTemplateId: 'tpl-gate-boarding'
+    },
+    {
+      id: 'security_dept',
+      name: 'Kontrola Bezpieczeństwa (Security)',
+      shortName: 'Security',
+      auditPrefix: 'AUDYT SECURITY',
+      color: '#06B6D4',
+      babyAccent: '#22D3EE',
+      softBg: '#ECFEFF',
+      softBorder: '#A5F3FC',
+      textColor: '#0E7490',
+      defaultTemplateId: 'tpl-gdn-security'
+    },
+    {
+      id: 'bhs_dept',
+      name: 'Obsługa Bagażowa (BHS)',
+      shortName: 'Obsługa BHS',
+      auditPrefix: 'AUDYT BHS',
+      color: '#EC4899',
+      babyAccent: '#F472B6',
+      softBg: '#FDF2F8',
+      softBorder: '#FBCFE8',
+      textColor: '#BE185D',
+      defaultTemplateId: 'tpl-gdn-bhs'
+    },
+    {
+      id: 'maintenance',
+      name: 'Utrzymanie Ruchu',
+      shortName: 'Utrzymanie Ruchu',
+      auditPrefix: 'AUDYT UR',
+      color: '#6366F1',
+      babyAccent: '#818CF8',
+      softBg: '#EEF2FF',
+      softBorder: '#C7D2FE',
+      textColor: '#4338CA',
+      defaultTemplateId: 'tpl-hangar-5s'
     }
   ];
 
-  const CORE_ANALYTICS_ZONE_IDS = ['kissfly', 'security', 'gates', 'bhs', 'landside'];
+  const CORE_ANALYTICS_ZONE_IDS = ['kissfly', 'security', 'gates', 'bhs', 'landside', 'ramp', 'cabin', 'hangar', 'cargo'];
 
   const ZONE_COLORS_PALETTE = {
-    kissfly: { color: '#3B82F6', softBg: '#EFF6FF', softBorder: '#BFDBFE', textColor: '#1D4ED8' },
     security: { color: '#0EA5E9', softBg: '#F0F9FF', softBorder: '#BAE6FD', textColor: '#0369A1' },
     gates: { color: '#10B981', softBg: '#ECFDF5', softBorder: '#A7F3D0', textColor: '#047857' },
     bhs: { color: '#F59E0B', softBg: '#FFFBEB', softBorder: '#FDE68A', textColor: '#B45309' },
-    landside: { color: '#8B5CF6', softBg: '#F5F3FF', softBorder: '#DDD6FE', textColor: '#6D28D9' }
+    landside: { color: '#8B5CF6', softBg: '#F5F3FF', softBorder: '#DDD6FE', textColor: '#6D28D9' },
+    kissfly: { color: '#3B82F6', softBg: '#EFF6FF', softBorder: '#BFDBFE', textColor: '#1D4ED8' },
+    ramp: { color: '#06B6D4', softBg: '#ECFEFF', softBorder: '#A5F3FC', textColor: '#0E7490' },
+    cabin: { color: '#EC4899', softBg: '#FDF2F8', softBorder: '#FBCFE8', textColor: '#BE185D' },
+    hangar: { color: '#6366F1', softBg: '#EEF2FF', softBorder: '#C7D2FE', textColor: '#4338CA' },
+    cargo: { color: '#14B8A6', softBg: '#F0FDFA', softBorder: '#99F6E4', textColor: '#0F766E' }
   };
+
+  const FALLBACK_ZONE_COLORS = [
+    { color: '#3B82F6', softBg: '#EFF6FF', softBorder: '#BFDBFE', textColor: '#1D4ED8' },
+    { color: '#10B981', softBg: '#ECFDF5', softBorder: '#A7F3D0', textColor: '#047857' },
+    { color: '#F59E0B', softBg: '#FFFBEB', softBorder: '#FDE68A', textColor: '#B45309' },
+    { color: '#8B5CF6', softBg: '#F5F3FF', softBorder: '#DDD6FE', textColor: '#6D28D9' },
+    { color: '#06B6D4', softBg: '#ECFEFF', softBorder: '#A5F3FC', textColor: '#0E7490' },
+    { color: '#EC4899', softBg: '#FDF2F8', softBorder: '#FBCFE8', textColor: '#BE185D' },
+    { color: '#6366F1', softBg: '#EEF2FF', softBorder: '#C7D2FE', textColor: '#4338CA' },
+    { color: '#14B8A6', softBg: '#F0FDFA', softBorder: '#99F6E4', textColor: '#0F766E' }
+  ];
+
+  function getZoneColorMeta(zoneId, index = 0) {
+    return ZONE_COLORS_PALETTE[zoneId] || FALLBACK_ZONE_COLORS[Math.abs(Number(index) || 0) % FALLBACK_ZONE_COLORS.length];
+  }
 
   const KAIZEN_QUOTES = [
     {
@@ -107,6 +162,15 @@
       const zoneMatch = list.find((t) => t.zoneId === zoneId && (t.auditType === 'ops' || t.auditType === 'avsec'));
       return zoneMatch || list.find((t) => t.id === 'tpl-gate-boarding') || list.find((t) => t.zoneId === zoneId) || list[0];
     }
+    if (deptId === 'security_dept') {
+      return list.find((t) => t.id === 'tpl-gdn-security') || list.find((t) => t.auditType === 'avsec') || list[0];
+    }
+    if (deptId === 'bhs_dept') {
+      return list.find((t) => t.id === 'tpl-gdn-bhs') || list.find((t) => t.zoneId === 'bhs') || list[0];
+    }
+    if (deptId === 'maintenance') {
+      return list.find((t) => t.id === 'tpl-hangar-5s') || list.find((t) => t.zoneId === zoneId) || list[0];
+    }
     return list.find((t) => t.zoneId === zoneId) || list[0];
   }
 
@@ -114,6 +178,15 @@
     if (!obj) return 'ops';
     if (obj.deptId && DEPARTMENTS_PALETTE.some((d) => d.id === obj.deptId)) return obj.deptId;
     const text = `${obj.auditType || ''} ${obj.auditorDepartment || ''} ${obj.category || ''} ${obj.title || ''} ${obj.templateName || ''}`.toLowerCase();
+    if (text.includes('utrzyman') || text.includes('serwis') || text.includes('rolk') || text.includes('hangar') || text.includes('kalibr') || text.includes('oświetl')) {
+      return 'maintenance';
+    }
+    if (text.includes('obsługa bagaż') || text.includes('karuzel') || text.includes('wózków bagaż') || text.includes('atr')) {
+      return 'bhs_dept';
+    }
+    if (text.includes('kontrola bezpieczeństwa') || text.includes('avsec') || text.includes('security') || text.includes('rtg') || text.includes('eds') || text.includes('kuwet')) {
+      return 'security_dept';
+    }
     if (text.includes('5s') || text.includes('lean') || text.includes('seiri') || text.includes('seiton') || text.includes('seiso') || text.includes('seiketsu') || text.includes('shitsuke')) {
       return 'lean';
     }
@@ -314,6 +387,12 @@
         onTimeRate: 91,
         defaultManager: 'R. Dąbrowski — Kierownik Obsługi Płyty (Ramp Manager)',
         description: 'Stanowiska postojowe PPS 1–34, kontrola FOD przed i po podstawieniu statku powietrznego, strefa ERA oraz sprawność sprzętu GSE.',
+        departmentKpis: [
+          { id: 'ramp-ops', dept: 'Operacje Terminalowe', score: 92, summary: 'Punktualność podstawienia schodów, GPU i zabezpieczenia stożkami na PPS w normie.', capaCategory: 'OPS' },
+          { id: 'ramp-5s', dept: 'Lean & 5S', score: 86, summary: 'Oznaczenia stref odkładczych ERA i czystość stanowisk postojowych zachowane.', capaCategory: '5S' },
+          { id: 'ramp-bhp', dept: 'BHP / EHS', score: 88, summary: 'Sprawdzono kliny pod koła oraz kamizelki odblaskowe obsługi; drobne uzupełnienie FOD.', capaCategory: 'BHP' },
+          { id: 'ramp-ur', dept: 'Utrzymanie Ruchu', score: 100, summary: '100% zgodności przeglądów wózków GSE i oświetlenia masztów PPS.', capaCategory: 'UR' }
+        ],
         icon: `<svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>`
       },
       {
@@ -325,6 +404,12 @@
         onTimeRate: 94,
         defaultManager: 'J. Mazur — Kierownik Sekcji Cabin Service',
         description: 'Przygotowanie kabiny pasażerskiej podczas rotacji (Turnaround 25/35 min), kontrola wyposażenia awaryjnego, czystości i Security Search.',
+        departmentKpis: [
+          { id: 'cab-ops', dept: 'Operacje Terminalowe', score: 95, summary: 'Turnaround kabiny mieści się w limicie 25 minut na rejsach krótkodystansowych.', capaCategory: 'OPS' },
+          { id: 'cab-sec', dept: 'Security', score: 100, summary: '100% zgodności procedur Aircraft Security Search i plombowania szafek.', capaCategory: 'AVSEC' },
+          { id: 'cab-qa', dept: 'Jakość i ISO', score: 91, summary: 'Estetyka foteli, pasy ułożone na krzyż, pełne wyposażenie kieszeni fotelowych.', capaCategory: 'ISO' },
+          { id: 'cab-5s', dept: 'Lean & 5S', score: 94, summary: 'Wózki serwisowe i kuchnia galley uporządkowane według standardu 5S.', capaCategory: '5S' }
+        ],
         icon: `<svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`
       },
       {
@@ -336,6 +421,12 @@
         onTimeRate: 98,
         defaultManager: 'inż. D. Wójcik — Kierownik Obsługi Technicznej MRO',
         description: 'Obsługa liniowa i bazowa Part-145, tablice cieni (Shadow Boards), kalibracja kluczy dynamometrycznych, standard 5S Lean i gospodarka chemią.',
+        departmentKpis: [
+          { id: 'mro-5s', dept: 'Lean & 5S', score: 97, summary: 'Tablice cieni kompletne, oznaczenia posadzki i szaf narzędziowych bardzo czytelne.', capaCategory: '5S' },
+          { id: 'mro-ur', dept: 'Utrzymanie Ruchu', score: 92, summary: 'Kalibracja kluczy dynamometrycznych i podnośników aktualna; jedno stanowisko w przeglądzie.', capaCategory: 'UR' },
+          { id: 'mro-qa', dept: 'Jakość i ISO', score: 100, summary: '100% zgodności dokumentacji Part-145 i etykietowania chemii lotniczej.', capaCategory: 'ISO' },
+          { id: 'mro-bhp', dept: 'BHP / EHS', score: 95, summary: 'Zabezpieczenie prac na wysokości oraz wentylacja stanowisk w pełni zgodne.', capaCategory: 'BHP' }
+        ],
         icon: `<svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>`
       },
       {
@@ -347,6 +438,12 @@
         onTimeRate: 93,
         defaultManager: 'P. Kaczmarek — Kierownik Terminalu Cargo GDN',
         description: 'Terminal Cargo GDN, kontrola jednostek ładunkowych ULD, separacja materiałów niebezpiecznych IATA DGR oraz doki załadunkowe.',
+        departmentKpis: [
+          { id: 'cargo-ops', dept: 'Operacje Terminalowe', score: 91, summary: 'Sprawność doków przeładunkowych i ważenia ULD na wysokim poziomie.', capaCategory: 'OPS' },
+          { id: 'cargo-sec', dept: 'Security', score: 96, summary: 'Skanowanie frachtu i kontrola dostępu strefy zastrzeżonej Cargo zgodne.', capaCategory: 'AVSEC' },
+          { id: 'cargo-bhp', dept: 'BHP / EHS', score: 87, summary: 'Separacja materiałów IATA DGR poprawna; do poprawy widoczność luster najazdowych w doku 2.', capaCategory: 'BHP' },
+          { id: 'cargo-5s', dept: 'Lean & 5S', score: 90, summary: 'Regały i pola paletowe opisane kodami QR oraz liniami strefowymi.', capaCategory: '5S' }
+        ],
         icon: `<svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>`
       }
     ];
@@ -1545,6 +1642,125 @@
         status: 'open',
         beforePhoto: '',
         afterPhoto: ''
+      },
+      {
+        id: 'CAPA-GDN-120',
+        zoneId: 'security',
+        deptId: 'security_dept',
+        weightPct: 8,
+        category: 'Security / AVSEC',
+        priority: 'medium',
+        title: 'Nieskalibrowany zegar synchronizacji na stanowisku kontroli bagażu kabinowego nr 3',
+        remediation: 'Zsynchronizować terminal EDS z czasem lotniczym UTC i potwierdzić w protokole SOL.',
+        owner: 'M. Kowalczyk — Kierownik Kontroli Bezpieczeństwa SOL',
+        location: 'Security Check • Linia 3',
+        dueDate: shiftDateISO(2),
+        auditRef: 'GDN-AUD-2026-0920',
+        status: 'open',
+        beforePhoto: '',
+        afterPhoto: ''
+      },
+      {
+        id: 'CAPA-GDN-121',
+        zoneId: 'bhs',
+        deptId: 'bhs_dept',
+        weightPct: 11,
+        category: 'Obsługa BHS',
+        priority: 'high',
+        title: 'Brak etykiet kierunkowych na wózkach bagażowych przy karuzeli transferowej nr 1',
+        remediation: 'Uzupełnić kosze z czytelnymi etykietami relacyjnymi i oznaczyć strefę odstawczą.',
+        owner: 'T. Zieliński — Kierownik Sortowni Bagażu BHS',
+        location: 'Sortownia BHS • Karuzela 1',
+        dueDate: shiftDateISO(3),
+        auditRef: 'GDN-AUD-2026-0918',
+        status: 'open',
+        beforePhoto: '',
+        afterPhoto: ''
+      },
+      {
+        id: 'CAPA-GDN-122',
+        zoneId: 'bhs',
+        deptId: 'maintenance',
+        weightPct: 10,
+        category: 'Utrzymanie Ruchu',
+        priority: 'medium',
+        title: 'Zwiększony hałas łożyska na zakręcie przenośnika taśmowego B-04',
+        remediation: 'Zaplanować smarowanie i wymianę rolki prowadzącej w przerwie nocnej.',
+        owner: 'T. Zieliński — Kierownik Sortowni Bagażu BHS',
+        location: 'Sortownia BHS • Przenośnik B-04',
+        dueDate: shiftDateISO(4),
+        auditRef: 'GDN-AUD-2026-0918',
+        status: 'open',
+        beforePhoto: '',
+        afterPhoto: ''
+      },
+      {
+        id: 'CAPA-GDN-123',
+        zoneId: 'ramp',
+        deptId: 'bhp',
+        weightPct: 12,
+        category: 'FOD & BHP',
+        priority: 'high',
+        title: 'Luźna opaska kablowa i brak zapiętej pokrywy pojemnika FOD na stanowisku PPS-22',
+        remediation: 'Oczyścić stanowisko podczas FOD Walk i wymienić zatrzask pojemnika przy PPS-22.',
+        owner: 'R. Dąbrowski — Kierownik Obsługi Płyty (Ramp Manager)',
+        location: 'Płyta PPS • Stanowisko 22',
+        dueDate: shiftDateISO(1),
+        auditRef: 'GDN-AUD-2026-0914',
+        status: 'open',
+        beforePhoto: '',
+        afterPhoto: ''
+      },
+      {
+        id: 'CAPA-GDN-124',
+        zoneId: 'cabin',
+        deptId: 'quality',
+        weightPct: 7,
+        category: 'Jakość Kabiny',
+        priority: 'medium',
+        title: 'Brak pełnego zestawu kart bezpieczeństwa w rzędzie 14 podczas kontroli Turnaround',
+        remediation: 'Uzupełnić karty bezpieczeństwa oraz potwierdzić na checkliście Cabin Service.',
+        owner: 'J. Mazur — Kierownik Sekcji Cabin Service',
+        location: 'Kabina Samolotu • Stand 18',
+        dueDate: shiftDateISO(2),
+        auditRef: 'GDN-AUD-2026-0913',
+        status: 'open',
+        beforePhoto: '',
+        afterPhoto: ''
+      },
+      {
+        id: 'CAPA-GDN-125',
+        zoneId: 'hangar',
+        deptId: 'maintenance',
+        weightPct: 8,
+        category: 'Utrzymanie Ruchu',
+        priority: 'medium',
+        title: 'Zbliżający się termin rekalibracji klucza dynamometrycznego T-19 w doku MRO',
+        remediation: 'Przekazać klucz T-19 do laboratorium wzorcującego i wydać klucz zastępczy.',
+        owner: 'inż. D. Wójcik — Kierownik Obsługi Technicznej MRO',
+        location: 'Hangar MRO • Tablica cieni nr 2',
+        dueDate: shiftDateISO(5),
+        auditRef: 'GDN-AUD-2026-0910',
+        status: 'open',
+        beforePhoto: '',
+        afterPhoto: ''
+      },
+      {
+        id: 'CAPA-GDN-126',
+        zoneId: 'cargo',
+        deptId: 'bhp',
+        weightPct: 11,
+        category: 'BHP / DGR',
+        priority: 'high',
+        title: 'Brak lustra panoramicznego przy wyjeździe wózka widłowego z doku Cargo nr 2',
+        remediation: 'Zamontować lustro sferyczne 80 cm na słupie przy wyjeździe z doku 2.',
+        owner: 'P. Kaczmarek — Kierownik Terminalu Cargo GDN',
+        location: 'Terminal Cargo • Dok 2',
+        dueDate: shiftDateISO(3),
+        auditRef: 'GDN-AUD-2026-0909',
+        status: 'open',
+        beforePhoto: '',
+        afterPhoto: ''
       }
     ];
 
@@ -1607,6 +1823,7 @@
     DEPARTMENTS_PALETTE,
     CORE_ANALYTICS_ZONE_IDS,
     ZONE_COLORS_PALETTE,
+    getZoneColorMeta,
     KAIZEN_QUOTES,
     FIVE_S_PILLARS,
     DEFAULT_ICON,

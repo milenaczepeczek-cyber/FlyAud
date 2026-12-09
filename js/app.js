@@ -15,6 +15,7 @@
     DEPARTMENTS_PALETTE,
     CORE_ANALYTICS_ZONE_IDS,
     ZONE_COLORS_PALETTE,
+    getZoneColorMeta,
     KAIZEN_QUOTES,
     buildSeedData,
     createSimulatedEvidencePhoto,
@@ -1259,12 +1260,22 @@
   // ---------- VIEW 1: FLAT MINIMALIST SAAS START DASHBOARD (REFERENCE 1:1) ----------
   function getZoneDepartmentKpis(zone) {
     const defZone = getDefaultZones().find((z) => z.id === zone.id);
-    const raw =
+    let raw =
       Array.isArray(zone.departmentKpis) && zone.departmentKpis.length
         ? zone.departmentKpis
         : defZone && Array.isArray(defZone.departmentKpis)
         ? defZone.departmentKpis
         : [];
+    if (raw.length === 0) {
+      const zStats = computeZoneStats(zone.id);
+      const base = Number(zStats.avgScore || 92);
+      raw = [
+        { id: `${zone.id}-ops`, dept: 'Operacje Terminalowe', score: Math.min(100, base), summary: `Bieżąca gotowość operacyjna strefy ${zone.shortName}.`, capaCategory: 'OPS' },
+        { id: `${zone.id}-5s`, dept: 'Lean & 5S', score: Math.max(60, Math.min(100, base - 2)), summary: `Standardy porządku i oznakowania 5S w strefie ${zone.shortName}.`, capaCategory: '5S' },
+        { id: `${zone.id}-qa`, dept: 'Jakość i ISO', score: Math.min(100, base + 2), summary: `Zgodność dokumentacji i SLA w strefie ${zone.shortName}.`, capaCategory: 'ISO' },
+        { id: `${zone.id}-bhp`, dept: 'BHP / EHS', score: Math.min(100, base + 4), summary: `Warunki BHP i drożność ciągów w strefie ${zone.shortName}.`, capaCategory: 'BHP' }
+      ];
+    }
     const verifiedCapas = state.capa.filter(
       (c) => c.zoneId === zone.id && (c.status === 'verified' || c.status === 'closed')
     );
@@ -1618,11 +1629,11 @@
           </div>
         </section>
 
-        <!-- 4 GDN AIRPORT ZONES WITH COLORFUL DEPARTMENT KPI DONUT GAUGES -->
+        <!-- ALL GDN AIRPORT ZONES WITH COLORFUL DEPARTMENT KPI DONUT GAUGES -->
         <section class="space-y-3.5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h2 class="text-base font-bold text-[#0F172A]">Strefy Portu Lotniczego Gdańsk (GDN) — Wyniki działów</h2>
+              <h2 class="text-base font-bold text-[#0F172A]">Wszystkie Strefy Portu Lotniczego Gdańsk (GDN) — ${ZONES.length} stref</h2>
               <p class="text-xs text-[#64748B]">Kliknij dowolną strefę lub kolorowe kółeczko KPI działu, aby rozwinąć szczegóły wyników i działania naprawcze.</p>
             </div>
             <div class="flex items-center gap-3 flex-wrap text-[11px] font-medium text-[#475569]">
@@ -1634,9 +1645,8 @@
           </div>
 
           <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
-            ${['security', 'gates', 'bhs', 'landside']
-              .map((zId) => {
-                const zone = getZone(zId);
+            ${ZONES
+              .map((zone) => {
                 if (!zone) return '';
                 const zStats = computeZoneStats(zone.id);
                 const kpis = getZoneDepartmentKpis(zone);
@@ -2634,7 +2644,7 @@
   }
 
   function computeZoneDeptAnalytics() {
-    const zonesList = CORE_ANALYTICS_ZONE_IDS.map((id) => getZone(id)).filter(Boolean);
+    const zonesList = ZONES.filter(Boolean);
     const zoneAnalytics = zonesList.map((zone) => {
       const segments = DEPARTMENTS_PALETTE.map((dept) => {
         const allItems = state.capa.filter(
@@ -2700,11 +2710,10 @@
       return { dept, avgScore, openCount, lowestZone };
     });
 
-    const zoneColorsMap = ZONE_COLORS_PALETTE || {};
     const deptAnalytics = DEPARTMENTS_PALETTE.map((dept) => {
-      const zoneSegments = zoneAnalytics.map((za) => {
+      const zoneSegments = zoneAnalytics.map((za, zIdx) => {
         const zSeg = za.segments.find((s) => s.deptId === dept.id);
-        const zCol = zoneColorsMap[za.zone.id] || { color: '#60A5FA', softBg: '#EFF6FF', softBorder: '#BFDBFE', textColor: '#1D4ED8' };
+        const zCol = getZoneColorMeta(za.zone.id, zIdx);
         return {
           segKey: za.zone.id,
           zoneId: za.zone.id,
@@ -2834,20 +2843,20 @@
         <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div class="exec-card exec-card-hoverable p-5 flex items-center justify-between">
             <div>
-              <span class="text-[11px] font-semibold text-[#64748B]">Średnia zgodność GDN (5 stref)</span>
+              <span class="text-[11px] font-semibold text-[#64748B]">Średnia zgodność GDN (${zoneAnalytics.length} stref)</span>
               <div class="font-mono text-2xl font-bold text-[#0F172A] mt-1" data-countup="${airportAvg}" data-suffix="%">0%</div>
             </div>
             ${ent ? ent.renderFlatDonutGauge(airportAvg, '#60A5FA', 58, '#DBEAFE') : ''}
           </div>
           <div data-an-zone="${bestZone.zone.id}" class="exec-card exec-card-interactive p-5">
-            <span class="text-[11px] font-semibold text-[#64748B]">Lider spośród 5 stref</span>
+            <span class="text-[11px] font-semibold text-[#64748B]">Lider spośród ${zoneAnalytics.length} stref</span>
             <span class="text-sm font-bold text-[#0F172A] block mt-1.5 truncate">${escapeHtml(bestZone.zone.shortName)}</span>
             <span class="status-ok inline-block text-[11px] font-mono font-bold px-2 py-0.5 rounded-full mt-2">${bestZone.overallScore}% zgodności</span>
           </div>
           <div id="an-jump-perfect" class="exec-card exec-card-interactive p-5">
             <span class="text-[11px] font-semibold text-[#64748B]">Wzorcowe obszary (100% Lean)</span>
             <div class="flex items-baseline justify-between mt-1.5">
-              <span class="font-mono text-2xl font-bold text-[#15803D]">${perfectPairsCount} / ${zoneAnalytics.length * 4}</span>
+              <span class="font-mono text-2xl font-bold text-[#15803D]">${perfectPairsCount} / ${zoneAnalytics.length * DEPARTMENTS_PALETTE.length}</span>
               <span class="text-[11px] font-semibold text-[#15803D]">Pokaż 100% ↓</span>
             </div>
             <span class="text-[11px] text-[#64748B] block mt-1">Standard w pełni utrzymany</span>
@@ -2868,7 +2877,7 @@
             ? `
               <section class="space-y-3">
                 <div class="flex items-center justify-between gap-2">
-                  <h2 class="text-sm font-bold uppercase tracking-wider text-[#475569]">Widok A: Strefy lotniska z podziałem na działy</h2>
+                  <h2 class="text-sm font-bold uppercase tracking-wider text-[#475569]">Widok A: Wszystkie strefy lotniska (${zoneAnalytics.length}) z podziałem na działy (${DEPARTMENTS_PALETTE.length})</h2>
                   <span class="text-[11px] text-[#64748B]">Najedź na wycinek działu, aby podejrzeć wynik</span>
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -2967,12 +2976,12 @@
             ? `
               <section class="space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                  <h2 class="text-sm font-bold uppercase tracking-wider text-[#475569]">Widok B: Działy z podziałem na strefy lotniska</h2>
+                  <h2 class="text-sm font-bold uppercase tracking-wider text-[#475569]">Widok B: Wszystkie działy (${deptAnalytics.length}) z podziałem na strefy (${zoneAnalytics.length})</h2>
                   <div class="flex flex-wrap items-center gap-2 text-[11px]">
                     <span class="text-[#64748B] font-semibold">Kolory stref:</span>
                     ${zoneAnalytics
-                      .map((za) => {
-                        const zc = (ZONE_COLORS_PALETTE && ZONE_COLORS_PALETTE[za.zone.id]) || { color: '#60A5FA', softBg: '#EFF6FF', softBorder: '#BFDBFE', textColor: '#1D4ED8' };
+                      .map((za, zIdx) => {
+                        const zc = getZoneColorMeta(za.zone.id, zIdx);
                         return `
                           <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border font-semibold" style="background-color:${zc.softBg}; border-color:${zc.softBorder}; color:${zc.textColor};">
                             <span class="w-2 h-2 rounded-full" style="background-color:${zc.color};"></span>
@@ -3001,7 +3010,7 @@
                               <div class="min-w-0">
                                 <h3 class="text-sm font-bold text-[#0F172A] truncate">${escapeHtml(da.dept.name)}</h3>
                                 <span class="text-[11px] font-mono text-[#64748B]">
-                                  Średnia GDN: <strong class="text-[#0F172A]">${da.overallScore}%</strong> • ${da.perfectZones}/5 stref na 100% • ${da.totalOpen} otwartych braków
+                                  Średnia GDN: <strong class="text-[#0F172A]">${da.overallScore}%</strong> • ${da.perfectZones}/${zoneAnalytics.length} stref na 100% • ${da.totalOpen} otwartych braków
                                 </span>
                               </div>
                             </div>
@@ -3105,7 +3114,7 @@
                 analyticsFilter.zoneId === 'all' ? 'bg-[#EFF6FF] border-[#60A5FA] text-[#1D4ED8]' : 'bg-white border-[#E2E8F0] text-[#475569] hover:border-[#93C5FD]'
               }"
             >
-              Wszystkie 5 stref
+              Wszystkie ${zoneAnalytics.length} stref
             </button>
             ${zoneAnalytics
               .map(
@@ -3191,8 +3200,8 @@
         <!-- DEPARTMENT COMPARISON: RANKING CARDS + 4x5 MATRIX + CHART -->
         <section class="exec-card p-5 sm:p-6 space-y-5">
           <div>
-            <h2 class="text-base font-bold text-[#0F172A]">Porównanie działów — Ranking i Macierz 4 Działy × 5 Stref</h2>
-            <p class="text-xs text-[#64748B] mt-0.5">Pełne zestawienie wszystkich 5 stref i 4 działów (w tym wzorce 100%). Kliknij dowolną komórkę, aby zobaczyć jej wyniki.</p>
+            <h2 class="text-base font-bold text-[#0F172A]">Porównanie działów — Ranking i Macierz ${DEPARTMENTS_PALETTE.length} Działów × ${zoneAnalytics.length} Stref</h2>
+            <p class="text-xs text-[#64748B] mt-0.5">Pełne zestawienie wszystkich ${zoneAnalytics.length} stref i wszystkich ${DEPARTMENTS_PALETTE.length} działów (w tym wzorce 100%). Kliknij dowolną komórkę, aby zobaczyć jej wyniki.</p>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -3288,7 +3297,7 @@
           </div>
 
           <div class="pt-2">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-[#64748B] mb-3">Porównanie wyników 4 działów w 5 strefach GDN (%)</h3>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-[#64748B] mb-3">Porównanie wyników wszystkich ${DEPARTMENTS_PALETTE.length} działów w ${zoneAnalytics.length} strefach GDN (%)</h3>
             <div class="h-64">
               <canvas id="chart-dept-comparison"></canvas>
             </div>
