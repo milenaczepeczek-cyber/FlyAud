@@ -6,7 +6,7 @@
 */
 
 (function () {
-  const STORAGE_KEY = 'flyau_gdn_state_v5';
+  const STORAGE_KEY = 'flyau_gdn_state_v6';
   const V4_STORAGE_KEY = 'flyau_gdn_state_v4';
   const LEGACY_STORAGE_KEY = 'flyau_epgd_state_v3';
   const DRAFT_STORAGE_KEY = 'flyau_gdn_active_draft';
@@ -58,8 +58,8 @@
   // Analytics compare state
   let compareState = {
     mode: 'all', // 'all' | 'pair' | 'custom'
-    zoneA: 'ramp',
-    zoneB: 'hangar',
+    zoneA: 'kissfly',
+    zoneB: 'security',
     selectedZones: ZONES.map((z) => z.id),
     charts: []
   };
@@ -207,30 +207,6 @@
           if (typeof parsed.customMapImage !== 'string') parsed.customMapImage = '';
           return ensureLatestTemplatesAndFields(parsed);
         }
-      }
-      // Migrate from v4 or legacy v3 if present alongside new GDN seed
-      const prevRaw = localStorage.getItem(V4_STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
-      if (prevRaw) {
-        const seed = buildSeedData();
-        const old = JSON.parse(prevRaw);
-        if (old && Array.isArray(old.audits)) {
-          const existingIds = new Set(seed.audits.map((a) => a.id));
-          old.audits.forEach((a) => {
-            if (!existingIds.has(a.id)) seed.audits.push(a);
-          });
-        }
-        if (old && Array.isArray(old.templates)) {
-          const existingTplIds = new Set(seed.templates.map((t) => t.id));
-          old.templates.forEach((t) => {
-            if (!existingTplIds.has(t.id)) seed.templates.push(t);
-          });
-        }
-        if (old && Array.isArray(old.mapPins) && old.mapPins.length > seed.mapPins.length) {
-          seed.mapPins = old.mapPins;
-        }
-        const migrated = ensureLatestTemplatesAndFields(seed);
-        saveState(migrated);
-        return migrated;
       }
     } catch (e) {
       console.warn('FlyAu localStorage read warning:', e);
@@ -1194,6 +1170,8 @@
       navigate,
       openAuditStudio,
       computeZoneStats,
+      computeZoneDeptAnalytics,
+      renderSidebar,
       formatShortDateTime,
       toggleBoardroomMode,
       openVoiceModal: () => openVoiceTaskCreator(),
@@ -1275,8 +1253,8 @@
         state.mapPins.push({
           id: `PIN-${Date.now().toString(36)}`,
           zoneId: payload.zoneId,
-          xPct: payload.zoneId === 'gates' ? 62 : payload.zoneId === 'bhs' ? 68 : payload.zoneId === 'security' ? 42 : 34,
-          yPct: payload.zoneId === 'gates' ? 28 : payload.zoneId === 'bhs' ? 66 : payload.zoneId === 'security' ? 54 : 76,
+          xPct: payload.zoneId === 'schengen' || payload.zoneId === 'nonschengen' ? 62 : payload.zoneId === 'arrivals_bhs' ? 68 : payload.zoneId === 'security' ? 42 : 34,
+          yPct: payload.zoneId === 'schengen' || payload.zoneId === 'nonschengen' ? 28 : payload.zoneId === 'arrivals_bhs' ? 66 : payload.zoneId === 'security' ? 54 : 76,
           title: payload.description,
           priority: payload.priority || 'high',
           capaId: nextId,
@@ -1435,7 +1413,7 @@
 
     // 4 GDN KPI metrics
     const secStats = computeZoneStats('security');
-    const bhsStats = computeZoneStats('bhs');
+    const bhsStats = computeZoneStats('arrivals_bhs');
     const verifiedCapaCount = state.capa.filter((c) => c.status === 'verified' || c.status === 'closed').length;
     const totalCapaCount = Math.max(1, state.capa.length);
     const proofProgressPct = Math.round((verifiedCapaCount / totalCapaCount) * 100);
@@ -1675,7 +1653,7 @@
           </div>
 
           <!-- KPI 2: Security & AVSEC -->
-          <div role="button" tabindex="0" data-nav="zone" data-zone="security" class="exec-card exec-card-interactive p-5 flex flex-col justify-between gap-3">
+          <div role="button" tabindex="0" data-nav="zones-hub" data-zone="security" class="exec-card exec-card-interactive p-5 flex flex-col justify-between gap-3">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <p class="text-[13px] font-semibold text-[#0F172A] truncate">Kontrola Bezpieczeństwa</p>
@@ -1683,25 +1661,25 @@
                   <span class="text-3xl font-bold tracking-tight text-[#0F172A]">${(secStats.avgScore / 10).toFixed(1)}</span>
                   <span class="text-sm font-medium text-[#94A3B8]">/ 10</span>
                 </div>
-                <span class="status-info inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full mt-2">Security &amp; AVSEC</span>
-                <span class="text-[11px] text-[#64748B] block mt-1.5">Przepustowość i ścieżki</span>
+                <span class="status-info inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full mt-2">Security &amp; Fast Track</span>
+                <span class="text-[11px] text-[#64748B] block mt-1.5">Linie 1–10 i przepustowość</span>
               </div>
               ${renderDonut(secStats.avgScore, '#60A5FA')}
             </div>
             ${renderSpark([82, 84, 86, 87, secStats.avgScore], '#60A5FA')}
           </div>
 
-          <!-- KPI 3: BHS & 5S Standards -->
-          <div role="button" tabindex="0" data-nav="zone" data-zone="bhs" class="exec-card exec-card-interactive p-5 flex flex-col justify-between gap-3">
+          <!-- KPI 3: BHS & Arrivals -->
+          <div role="button" tabindex="0" data-nav="zones-hub" data-zone="arrivals_bhs" class="exec-card exec-card-interactive p-5 flex flex-col justify-between gap-3">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
-                <p class="text-[13px] font-semibold text-[#0F172A] truncate">Sortownia BHS &amp; 5S</p>
+                <p class="text-[13px] font-semibold text-[#0F172A] truncate">Przyloty &amp; Sortownia BHS</p>
                 <div class="mt-2 flex items-baseline gap-1">
                   <span class="text-3xl font-bold tracking-tight text-[#0F172A]">${(bhsStats.avgScore / 10).toFixed(1)}</span>
                   <span class="text-sm font-medium text-[#94A3B8]">/ 10</span>
                 </div>
                 <span class="${bhsStats.avgScore >= 90 ? 'status-ok' : 'status-warn'} inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full mt-2">${bhsStats.avgScore >= 90 ? 'Pełna zgodność' : 'Nadzór 5S / BHP'}</span>
-                <span class="text-[11px] text-[#64748B] block mt-1.5">Bagaże i bezpieczeństwo</span>
+                <span class="text-[11px] text-[#64748B] block mt-1.5">Bagaże i karuzele 1–5</span>
               </div>
               ${renderDonut(bhsStats.avgScore, '#60A5FA')}
             </div>

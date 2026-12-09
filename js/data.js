@@ -93,22 +93,21 @@
       softBg: '#EEF2FF',
       softBorder: '#C7D2FE',
       textColor: '#4338CA',
-      defaultTemplateId: 'tpl-hangar-5s'
+      defaultTemplateId: 'tpl-gdn-pkm'
     }
   ];
 
-  const CORE_ANALYTICS_ZONE_IDS = ['kissfly', 'security', 'gates', 'bhs', 'landside', 'ramp', 'cabin', 'hangar', 'cargo'];
+  // Canonical 7 Terminal T2 GDN Zones (Single Source of Truth)
+  const CORE_ANALYTICS_ZONE_IDS = ['kissfly', 'pkm', 'departures', 'security', 'schengen', 'nonschengen', 'arrivals_bhs'];
 
   const ZONE_COLORS_PALETTE = {
-    security: { color: '#0EA5E9', softBg: '#F0F9FF', softBorder: '#BAE6FD', textColor: '#0369A1' },
-    gates: { color: '#10B981', softBg: '#ECFDF5', softBorder: '#A7F3D0', textColor: '#047857' },
-    bhs: { color: '#F59E0B', softBg: '#FFFBEB', softBorder: '#FDE68A', textColor: '#B45309' },
-    landside: { color: '#8B5CF6', softBg: '#F5F3FF', softBorder: '#DDD6FE', textColor: '#6D28D9' },
     kissfly: { color: '#3B82F6', softBg: '#EFF6FF', softBorder: '#BFDBFE', textColor: '#1D4ED8' },
-    ramp: { color: '#06B6D4', softBg: '#ECFEFF', softBorder: '#A5F3FC', textColor: '#0E7490' },
-    cabin: { color: '#EC4899', softBg: '#FDF2F8', softBorder: '#FBCFE8', textColor: '#BE185D' },
-    hangar: { color: '#6366F1', softBg: '#EEF2FF', softBorder: '#C7D2FE', textColor: '#4338CA' },
-    cargo: { color: '#14B8A6', softBg: '#F0FDFA', softBorder: '#99F6E4', textColor: '#0F766E' }
+    pkm: { color: '#06B6D4', softBg: '#ECFEFF', softBorder: '#A5F3FC', textColor: '#0E7490' },
+    departures: { color: '#8B5CF6', softBg: '#F5F3FF', softBorder: '#DDD6FE', textColor: '#6D28D9' },
+    security: { color: '#0EA5E9', softBg: '#F0F9FF', softBorder: '#BAE6FD', textColor: '#0369A1' },
+    schengen: { color: '#10B981', softBg: '#ECFDF5', softBorder: '#A7F3D0', textColor: '#047857' },
+    nonschengen: { color: '#6366F1', softBg: '#EEF2FF', softBorder: '#C7D2FE', textColor: '#4338CA' },
+    arrivals_bhs: { color: '#F59E0B', softBg: '#FFFBEB', softBorder: '#FDE68A', textColor: '#B45309' }
   };
 
   const FALLBACK_ZONE_COLORS = [
@@ -152,11 +151,11 @@
       ]
     },
     bhp: {
-      mission: 'Ochrona zdrowia i życia pracowników oraz pasażerów: zero zagrożeń FOD, drożne wyjścia ewakuacyjne, ochrona ppoż. i ergonomia stanowisk.',
+      mission: 'Ochrona zdrowia i życia pracowników oraz pasażerów: drożne wyjścia ewakuacyjne, bezpieczeństwo w BHS, ochrona ppoż. i ergonomia stanowisk w Terminalu T2.',
       sops: [
-        { code: 'SOP-BHP-01', title: 'Wykaz ŚOI i odzieży ostrzegawczej na płycie', tag: 'ŚOI / PPR', summary: 'Obowiązkowe kamizelki EN ISO 20471, obuwie ochronne S3 oraz ochronniki słuchu na stanowiskach PPS i BHS.' },
-        { code: 'SOP-BHP-02', title: 'Drożność wyjść ewakuacyjnych i E-STOP', tag: 'Ppoż / E-STOP', summary: 'Bezwzględny zakaz zastawiania drzwi EW, hydrantów i przycisków awaryjnych E-STOP paletami ULD.' },
-        { code: 'SOP-BHP-03', title: 'Procedura FOD Walk i obsługi IATA DGR', tag: 'FOD / DGR', summary: 'Codzienne obchody stanowisk postojowych PPS, opróżnianie pojemników FOD oraz separacja materiałów DGR.' }
+        { code: 'SOP-BHP-01', title: 'Wykaz ŚOI i odzieży ostrzegawczej w strefach T2', tag: 'ŚOI / PPR', summary: 'Obowiązkowe kamizelki EN ISO 20471, obuwie ochronne S3 oraz ochronniki słuchu w sortowni BHS i przy bramkach autobusowych.' },
+        { code: 'SOP-BHP-02', title: 'Drożność wyjść ewakuacyjnych i E-STOP', tag: 'Ppoż / E-STOP', summary: 'Bezwzględny zakaz zastawiania drzwi EW, hydrantów i przycisków awaryjnych E-STOP w BHS oraz halach pasażerskich.' },
+        { code: 'SOP-BHP-03', title: 'Bezpieczeństwo pieszych: Kiss & Fly i PKM', tag: 'Forecourt / PKM', summary: 'Kontrola przejść dla pieszych, słupków ochronnych U-12a, nawierzchni antypoślizgowej na kładce PKM oraz oświetlenia.' }
       ],
       seedTeam: [
         { fullName: 'Jan Kowalski', role: 'Audytor Wiodący • Koordynator BHP', email: 'jan.kowalski@airport.gdansk.pl' },
@@ -164,11 +163,11 @@
       ]
     },
     ops: {
-      mission: 'Płynna, bezpieczna i punktualna obsługa operacji lotniskowych i terminalowych: boarding bramki, turnaround kabiny oraz ruch przed terminalem.',
+      mission: 'Płynna, bezpieczna i punktualna obsługa pasażerów w Terminalu T2 GDN: odprawa Check-in, boarding Schengen/Non-Schengen, przesiadki PKM oraz ruch przed terminalem.',
       sops: [
-        { code: 'SOP-OPS-01', title: 'Gotowość bramki i otwarcie linii Priority', tag: 'Boarding', summary: 'Checklista 30 min przed STD: FIDS, skanery kart, słupki kolejkowe oraz separacja strefy Non-Schengen.' },
-        { code: 'SOP-OPS-02', title: 'Turnaround 25/35 min & obsługa GSE', tag: 'Ramp / Cabin', summary: 'Punktualne podstawienie sprzętu GSE, stożkowanie wokół skrzydeł i odbiór kabiny po sprzątaniu.' },
-        { code: 'SOP-OPS-03', title: 'Zarządzanie ruchem Forecourt Kiss & Fly', tag: 'Landside', summary: 'Utrzymanie przejezdności pasów drop-off, szlabanów i koordynacja pojazdów służb ratunkowych.' }
+        { code: 'SOP-OPS-01', title: 'Gotowość bramek Schengen G11–G24 i Priority', tag: 'Boarding', summary: 'Checklista 30 min przed STD: FIDS, skanery kart, słupki kolejkowe oraz rękawy pasażerskie PBB.' },
+        { code: 'SOP-OPS-02', title: 'Separacja Non-Schengen (G25–G32) i Bus Gates', tag: 'Border / Bus', summary: 'Sprawny przepływ od kontroli paszportowej do bramek G25–G32 i wyjść autobusowych na płytę.' },
+        { code: 'SOP-OPS-03', title: 'Zarządzanie ruchem Forecourt Kiss & Fly & PKM', tag: 'Landside', summary: 'Utrzymanie przejezdności pasów drop-off, zatok bus/taxi oraz punktualna asysta PRM od przystanku PKM.' }
       ],
       seedTeam: [
         { fullName: 'Jan Kowalski', role: 'Audytor Wiodący • Operacje GDN', email: 'jan.kowalski@airport.gdansk.pl' },
@@ -176,11 +175,11 @@
       ]
     },
     security_dept: {
-      mission: 'Zabezpieczenie lotnictwa cywilnego (AVSEC) zgodne z KPO i EASA: kontrola dostępu, skanowanie PAX/EDS oraz spójność plomb i kamer.',
+      mission: 'Zabezpieczenie lotnictwa cywilnego (AVSEC) zgodne z KPO i EASA: kontrola bezpieczeństwa PAX/EDS, strefy graniczne Non-Schengen oraz kontrola dostępu KD.',
       sops: [
-        { code: 'SOP-SEC-01', title: 'Kalibracja i testy linii EDS / RTG', tag: 'AVSEC', summary: 'Codzienne testy STP przed otwarciem linii, synchronizacja czasu UTC oraz weryfikacja kuwet.' },
-        { code: 'SOP-SEC-02', title: 'Aircraft Security Search i plombowanie', tag: 'Cab Sec', summary: 'Kontrola schowków, kamizelek i plombowanie przed wejściem pasażerów na pokład.' },
-        { code: 'SOP-SEC-03', title: 'Kontrola dostępu SRA i stref Cargo', tag: 'SRA / Cargo', summary: 'Weryfikacja przepustek, skanowanie frachtu i szczelność śluz osobowo-towarowych.' }
+        { code: 'SOP-SEC-01', title: 'Kalibracja i testy linii EDS / RTG & Fast Track', tag: 'AVSEC', summary: 'Codzienne testy STP przed otwarciem linii 1–10, synchronizacja czasu UTC oraz weryfikacja kuwet.' },
+        { code: 'SOP-SEC-02', title: 'Szczelność śluz Schengen / Non-Schengen', tag: 'Border / KD', summary: 'Kontrola drzwi i przejść między strefą Schengen (G11–G24) a pirsami Non-Schengen (G25–G32).' },
+        { code: 'SOP-SEC-03', title: 'Patrole Landside, PKM i stref przylotów', tag: 'SOL / Landside', summary: 'Ciągłe monitorowanie pozostawionych bagaży i drożności dróg służb ratunkowych.' }
       ],
       seedTeam: [
         { fullName: 'Marek Kowalczyk', role: 'Audytor Działowy • Security SOL', email: 'marek.kowalczyk@airport.gdansk.pl' },
@@ -188,11 +187,11 @@
       ]
     },
     bhs_dept: {
-      mission: 'Niezawodne sortowanie i dostarczanie bagażu rejestrowanego bez opóźnień i uszkodzeń przy zachowaniu dyscypliny 5S w sortowni BHS.',
+      mission: 'Niezawodne sortowanie i dostarczanie bagażu rejestrowanego na karuzele przylotów bez opóźnień i uszkodzeń przy zachowaniu dyscypliny 5S.',
       sops: [
-        { code: 'SOP-BHS-01', title: 'Obsługa karuzeli transferowych i bufor wózków', tag: 'BHS', summary: 'Utrzymanie min. 4 pustych wózków w sektorze B oraz właściwe etykietowanie relacyjne.' },
-        { code: 'SOP-BHS-02', title: 'Testy czytników ATR i obsługa zatorów', tag: 'ATR / Flow', summary: 'Codzienny log kalibracji skanerów kodów kreskowych i bezpieczne usuwanie blokad taśmy.' },
-        { code: 'SOP-BHS-03', title: 'Czystość fotokomórek i pasów BHS (Seiso)', tag: '5S BHS', summary: 'Obchody 5-minutowe po każdej fali wylotowej: usuwanie folii i zerwanych przywieszek.' }
+        { code: 'SOP-BHS-01', title: 'Obsługa karuzeli przylotowych 1–5 i BHS', tag: 'Arrivals / BHS', summary: 'Utrzymanie terminowego wyładunku bagażu, bufora wózków oraz czystości taśm odbiorczych.' },
+        { code: 'SOP-BHS-02', title: 'Testy czytników ATR i obsługa Lost & Found', tag: 'ATR / L&F', summary: 'Codzienny log kalibracji skanerów kodów kreskowych i szybka rejestracja w biurze bagażu zagubionego.' },
+        { code: 'SOP-BHS-03', title: 'Czystość fotokomórek i pasów BHS (Seiso)', tag: '5S BHS', summary: 'Obchody 5-minutowe po każdej fali: usuwanie folii i zerwanych przywieszek.' }
       ],
       seedTeam: [
         { fullName: 'Tomasz Zieliński', role: 'Kierownik Sortowni Bagażu BHS', email: 't.zielinski@airport.gdansk.pl' },
@@ -200,11 +199,11 @@
       ]
     },
     maintenance: {
-      mission: 'Utrzymanie ciągłości technicznej infrastruktury GDN: przenośniki BHS, oświetlenie płyty PPS, rękawy PBB oraz kalibracja narzędzi MRO.',
+      mission: 'Utrzymanie ciągłości technicznej infrastruktury Terminalu T2 GDN: przenośniki BHS, kładka PKM, schody ruchome, windy PRM oraz rękawy PBB.',
       sops: [
-        { code: 'SOP-UR-01', title: 'Przeglądy prewencyjne przenośników BHS', tag: 'PM BHS', summary: 'Kontrola hałasu łożysk, naciągu pasów oraz czujników optycznych linii sortowniczych.' },
-        { code: 'SOP-UR-02', title: 'Utrzymanie rękawów PBB i oświetlenia PPS', tag: 'PBB / PPS', summary: 'Cotygodniowe testy czujników najazdowych PBB, progów antypoślizgowych i masztów płyty.' },
-        { code: 'SOP-UR-03', title: 'Metrologia i kalibracja narzędzi Part-145', tag: 'MRO Tools', summary: 'Nadzór nad terminami wzorcowania kluczy dynamometrycznych i tablicami cieni MRO.' }
+        { code: 'SOP-UR-01', title: 'Przeglądy prewencyjne przenośników i karuzeli BHS', tag: 'PM BHS', summary: 'Kontrola hałasu łożysk, naciągu pasów oraz czujników optycznych linii sortowniczych.' },
+        { code: 'SOP-UR-02', title: 'Utrzymanie rękawów PBB i wind PRM', tag: 'PBB / PRM', summary: 'Cotygodniowe testy czujników najazdowych PBB, progów antypoślizgowych oraz schodów ruchomych PKM.' },
+        { code: 'SOP-UR-03', title: 'Oświetlenie LED, BMS i szlabany Kiss & Fly', tag: 'BMS / Forecourt', summary: 'Nadzór nad oświetleniem stref zewnętrznych, terminalami wjazdowymi i tablicami FIDS.' }
       ],
       seedTeam: [
         { fullName: 'inż. Dariusz Wójcik', role: 'Kierownik Obsługi Technicznej', email: 'd.wojcik@airport.gdansk.pl' },
@@ -236,7 +235,7 @@
     const list = Array.isArray(templates) ? templates : getDefaultTemplates();
     if (deptId === 'lean') {
       if (zoneId === 'kissfly') return list.find((t) => t.id === 'tpl-5s-lean-kissfly') || list[0];
-      if (zoneId === 'bhs') return list.find((t) => t.id === 'tpl-gdn-bhs') || list[0];
+      if (zoneId === 'arrivals_bhs') return list.find((t) => t.id === 'tpl-gdn-bhs') || list[0];
       return list.find((t) => t.id === 'tpl-lean-5s-master') || list.find((t) => t.zoneId === zoneId && t.is5S) || list[0];
     }
     if (deptId === 'quality') {
@@ -253,10 +252,10 @@
       return list.find((t) => t.id === 'tpl-gdn-security') || list.find((t) => t.auditType === 'avsec') || list[0];
     }
     if (deptId === 'bhs_dept') {
-      return list.find((t) => t.id === 'tpl-gdn-bhs') || list.find((t) => t.zoneId === 'bhs') || list[0];
+      return list.find((t) => t.id === 'tpl-gdn-bhs') || list.find((t) => t.zoneId === 'arrivals_bhs') || list[0];
     }
     if (deptId === 'maintenance') {
-      return list.find((t) => t.id === 'tpl-hangar-5s') || list.find((t) => t.zoneId === zoneId) || list[0];
+      return list.find((t) => t.zoneId === zoneId) || list.find((t) => t.id === 'tpl-gdn-pkm') || list[0];
     }
     return list.find((t) => t.zoneId === zoneId) || list[0];
   }
@@ -265,13 +264,13 @@
     if (!obj) return 'ops';
     if (obj.deptId && DEPARTMENTS_PALETTE.some((d) => d.id === obj.deptId)) return obj.deptId;
     const text = `${obj.auditType || ''} ${obj.auditorDepartment || ''} ${obj.category || ''} ${obj.title || ''} ${obj.templateName || ''}`.toLowerCase();
-    if (text.includes('utrzyman') || text.includes('serwis') || text.includes('rolk') || text.includes('hangar') || text.includes('kalibr') || text.includes('oświetl')) {
+    if (text.includes('utrzyman') || text.includes('serwis') || text.includes('rolk') || text.includes('kalibr') || text.includes('oświetl') || text.includes('szlaban') || text.includes('schody') || text.includes('winda')) {
       return 'maintenance';
     }
-    if (text.includes('obsługa bagaż') || text.includes('karuzel') || text.includes('wózków bagaż') || text.includes('atr')) {
+    if (text.includes('obsługa bagaż') || text.includes('karuzel') || text.includes('wózków bagaż') || text.includes('atr') || text.includes('lost & found')) {
       return 'bhs_dept';
     }
-    if (text.includes('kontrola bezpieczeństwa') || text.includes('avsec') || text.includes('security') || text.includes('rtg') || text.includes('eds') || text.includes('kuwet')) {
+    if (text.includes('kontrola bezpieczeństwa') || text.includes('avsec') || text.includes('security') || text.includes('rtg') || text.includes('eds') || text.includes('kuwet') || text.includes('paszport') || text.includes('graniczn')) {
       return 'security_dept';
     }
     if (text.includes('5s') || text.includes('lean') || text.includes('seiri') || text.includes('seiton') || text.includes('seiso') || text.includes('seiketsu') || text.includes('shitsuke')) {
@@ -323,215 +322,190 @@
 
   const QR_ZONES_CATALOG = [
     {
-      qrCode: 'QR-GDN-GATE-A4',
-      label: 'QR: Gate A4 (Non-Schengen)',
-      zoneId: 'gates',
-      templateId: 'tpl-gate-boarding',
-      location: 'Gate A4 • Pirs Non-Schengen GDN',
-      badge: 'GDN-GATES'
-    },
-    {
-      qrCode: 'QR-GDN-SEC-L2',
-      label: 'QR: Security Check Linia 2',
-      zoneId: 'security',
-      templateId: 'tpl-gdn-security',
-      location: 'Security Check • Linia 2 (Fast Track)',
-      badge: 'GDN-SEC'
-    },
-    {
-      qrCode: 'QR-GDN-BHS-01',
-      label: 'QR: Sortownia BHS Sektor B',
-      zoneId: 'bhs',
-      templateId: 'tpl-gdn-bhs',
-      location: 'Sortownia Bagażu BHS • Karuzela 2',
-      badge: 'GDN-BHS'
-    },
-    {
-      qrCode: 'QR-GDN-LAND-T2',
-      label: 'QR: Terminal Landside (PRM)',
-      zoneId: 'landside',
-      templateId: 'tpl-gdn-landside',
-      location: 'Hala Odlotów T2 • Punkt PRM',
-      badge: 'GDN-LAND'
-    },
-    {
       qrCode: 'QR-GDN-KISS-01',
-      label: 'QR: Strefa Kiss & Fly (5S)',
+      label: 'QR: Strefa Kiss & Fly (Podjazd T2)',
       zoneId: 'kissfly',
       templateId: 'tpl-5s-lean-kissfly',
-      location: 'Kiss & Fly Zone • Forecourt T2',
+      location: 'Strefa Kiss & Fly • Podjazd Terminalu T2',
       badge: 'KISS-FLY'
     },
     {
-      qrCode: 'QR-GDN-RAMP-22',
-      label: 'QR: Płyta PPS Stand 22',
-      zoneId: 'ramp',
-      templateId: 'tpl-ramp-fod',
-      location: 'Stand 22 (PPS-1)',
-      badge: 'APRON-1'
+      qrCode: 'QR-GDN-PKM-01',
+      label: 'QR: Stacja PKM & Komunikacja',
+      zoneId: 'pkm',
+      templateId: 'tpl-gdn-pkm',
+      location: 'Stacja PKM Gdańsk Port Lotniczy • Kładka T2',
+      badge: 'PKM-TRAIN'
+    },
+    {
+      qrCode: 'QR-GDN-DEP-T2',
+      label: 'QR: Hala Odlotów & Check-in 1–28',
+      zoneId: 'departures',
+      templateId: 'tpl-gdn-landside',
+      location: 'Hala Odlotów T2 • Check-in & Punkt PRM',
+      badge: 'DEP-CHK'
+    },
+    {
+      qrCode: 'QR-GDN-SEC-L2',
+      label: 'QR: Kontrola Bezpieczeństwa (Linia 2)',
+      zoneId: 'security',
+      templateId: 'tpl-gdn-security',
+      location: 'Kontrola Bezpieczeństwa • Linia 2 / Fast Track',
+      badge: 'SEC-FT'
+    },
+    {
+      qrCode: 'QR-GDN-SCH-G15',
+      label: 'QR: Bramki Schengen (G11–G24)',
+      zoneId: 'schengen',
+      templateId: 'tpl-gate-boarding',
+      location: 'Pirs Schengen • Bramki G15–G16',
+      badge: 'SCH-G11'
+    },
+    {
+      qrCode: 'QR-GDN-NSCH-G27',
+      label: 'QR: Border Control & Non-Schengen (G25–G32)',
+      zoneId: 'nonschengen',
+      templateId: 'tpl-gdn-nonschengen',
+      location: 'Kontrola Graniczna • Bramki G27–G28 / Bus Gates',
+      badge: 'NSCH-G25'
+    },
+    {
+      qrCode: 'QR-GDN-BHS-01',
+      label: 'QR: Hala Przylotów & Sortownia BHS',
+      zoneId: 'arrivals_bhs',
+      templateId: 'tpl-gdn-bhs',
+      location: 'Hala Przylotów & Sortownia BHS • Karuzela 2',
+      badge: 'ARR-BHS'
     }
   ];
 
   function getDefaultZones() {
     return [
       {
-        id: 'security',
-        name: 'Strefa Kontroli Bezpieczeństwa (Security Check)',
-        subtitle: 'Przepustowość • AVSEC • Ścieżki PAX',
-        shortName: 'Security Check',
-        code: 'GDN-SEC',
-        qrCode: 'QR-GDN-SEC-L2',
-        onTimeRate: 95,
-        defaultManager: 'M. Kowalczyk — Kierownik Kontroli Bezpieczeństwa SOL',
-        description: 'Główny punkt kontroli bezpieczeństwa w Terminalu T2 GDN: linie skanowania EDS/RTG, kolejki Fast Track i Family, kuwety oraz standardy AVSEC.',
-        departmentKpis: [
-          { id: 'sec-ops', dept: 'Operacje Terminalowe', score: 92, summary: 'Przepustowość linii EDS/RTG i obsada stanowisk w godzinach szczytu w normie SLA (<8 min).', capaCategory: 'AVSEC' },
-          { id: 'sec-5s', dept: 'Lean 5S', score: 84, summary: 'Oznakowanie ścieżek pasażerskich i stojaków na kuwety czytelne; do poprawy porządek w buforze linii 2.', capaCategory: '5S' },
-          { id: 'sec-sla', dept: 'Jakość & SLA', score: 74, summary: 'Zwiększony czas oczekiwania w kolejce Fast Track przy porannej fali odlotów — wymagana korekta rozdziału pasażerów.', capaCategory: 'SLA' },
-          { id: 'sec-bhp', dept: 'BHP / EHS', score: 100, summary: 'Ergonomia stanowisk, maty antyzmęczeniowe i oznakowanie stref promieniowania RTG w 100% zgodne ze standardem.', capaCategory: 'BHP' }
-        ],
-        icon: `<svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>`
-      },
-      {
-        id: 'gates',
-        name: 'Bramki Odlotów (Gates A1–A12 / Non-Schengen)',
-        subtitle: 'Boarding • FIDS • Kontrola Dostępu',
-        shortName: 'Bramki A1–A12',
-        code: 'GDN-GATES',
-        qrCode: 'QR-GDN-GATE-A4',
-        onTimeRate: 96,
-        defaultManager: 'M. Szymańska — Kierownik Obsługi Pasażerskiej T2',
-        description: 'Strefa odlotów Gates A1–A12 i pirs Non-Schengen w Terminalu T2 GDN: gotowość bramek boardingowych, monitory FIDS, słupki kolejkowe i rękawy PBB.',
-        departmentKpis: [
-          { id: 'gate-pax', dept: 'Obsługa Pasażerska', score: 91, summary: 'Gotowość stanowisk boardingowych i płynność kolejkowania pasażerów w strefie Schengen oraz Non-Schengen.', capaCategory: 'Boarding' },
-          { id: 'gate-5s', dept: 'Lean 5S', score: 68, summary: 'Przesunięte słupki taśmowe i nadmiarowe etykiety przy Gate A4 — wymagane odtworzenie standardu 5S Seiton.', capaCategory: '5S' },
-          { id: 'gate-info', dept: 'Informacja i Standardy', score: 88, summary: 'Czytelność ekranów FIDS i komunikatów głosowych wysoka; drobna korekta kontrastu tablic kierunkowych.', capaCategory: 'FIDS' },
-          { id: 'gate-bhp', dept: 'BHP / EHS', score: 94, summary: 'Drożność rękawów PBB, zabezpieczenie strefy schodów i gaśnice przy bramkach bez zastrzeżeń.', capaCategory: 'BHP' }
-        ],
-        icon: `<svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>`
-      },
-      {
-        id: 'bhs',
-        name: 'Obsługa Bagażowa i Sortownia (BHS)',
-        subtitle: '5S Lean • BHP • Ciągi Transportowe',
-        shortName: 'Sortownia BHS',
-        code: 'GDN-BHS',
-        qrCode: 'QR-GDN-BHS-01',
-        onTimeRate: 92,
-        defaultManager: 'T. Zieliński — Kierownik Sortowni Bagażu BHS',
-        description: 'System obsługi bagażu rejestrowanego i sortownia BHS w Porcie Lotniczym Gdańsk: standardy 5S, wyłączniki E-STOP, ciągi wózków i bezpieczeństwo BHP.',
-        departmentKpis: [
-          { id: 'bhs-log', dept: 'Logistyka Bagażowa', score: 82, summary: 'Terminowość podawania bagażu transferowego na karuzele dobra; wąskie gardło w sektorze B przy jednoczesnym załadunku.', capaCategory: 'BHS' },
-          { id: 'bhs-5s', dept: 'Lean 5S', score: 66, summary: 'Wytarte linie wyznaczające ciągi komunikacyjne wózków oraz nieoznaczone odkładanie pasów zabezpieczających.', capaCategory: '5S' },
-          { id: 'bhs-ur', dept: 'Utrzymanie Ruchu', score: 86, summary: 'Sprawność przenośników taśmowych i skanerów kodów kreskowych na wysokim poziomie; zaplanowany przegląd rolek karuzeli 2.', capaCategory: 'UR' },
-          { id: 'bhs-bhp', dept: 'BHP / EHS', score: 54, summary: 'Priorytet: częściowo zastawiony dostęp do wyłącznika awaryjnego E-STOP i brak kompletu odbojnic przy strefie wyładunku.', capaCategory: 'BHP' }
-        ],
-        icon: `<svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>`
-      },
-      {
-        id: 'landside',
-        name: 'Terminal Pasażerski i Strefa Ogólnodostępna (Landside)',
-        subtitle: 'Czystość • PRM • Drogi Ewakuacyjne',
-        shortName: 'Terminal Landside',
-        code: 'GDN-LAND',
-        qrCode: 'QR-GDN-LAND-T2',
-        onTimeRate: 97,
-        defaultManager: 'A. Wiśniewska — Kierownik Terminalu Pasażerskiego T2',
-        description: 'Hala główna Landside T2, punkty check-in, windy i ścieżki dostępności PRM, czystość powierzchni ogólnodostępnych oraz drożność wyjść ewakuacyjnych.',
-        departmentKpis: [
-          { id: 'land-fm', dept: 'Zarządzanie Obiektem', score: 96, summary: 'Stan techniczny hali odlotów T2, oświetlenia i systemów BMS oceniony wzorowo.', capaCategory: 'FM' },
-          { id: 'land-5s', dept: 'Czystość i 5S', score: 92, summary: 'Wysoki standard czystości posadzek, strefy check-in i punktów gastronomicznych; zatoki wózków uporządkowane.', capaCategory: '5S' },
-          { id: 'land-prm', dept: 'Dostępność PRM', score: 85, summary: 'Windy, pętle indukcyjne i punkt asysty PRM sprawne; zalecono dodatkowy piktogram kierunkowy przy wejściu głównym.', capaCategory: 'PRM' },
-          { id: 'land-ppo', dept: 'Bezpieczeństwo Pożarowe', score: 100, summary: '100% zgodności: pełna drożność wszystkich wyjść ewakuacyjnych, aktualne przeglądy hydrantów i podświetlone znaki.', capaCategory: 'PPOŻ' }
-        ],
-        icon: `<svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>`
-      },
-      {
         id: 'kissfly',
-        name: 'Strefa Kiss & Fly (Forecourt 5S)',
-        subtitle: '5S Lean • Terminal Forecourt',
-        shortName: 'Kiss & Fly (5S)',
+        name: 'Strefa Kiss & Fly (Podjazd przed Terminalem T2)',
+        subtitle: 'Pasy ruchu • Limit 10 min • Strefa piesza',
+        shortName: 'Strefa Kiss & Fly',
         code: 'KISS-FLY',
         qrCode: 'QR-GDN-KISS-01',
         onTimeRate: 95,
         defaultManager: 'Ł. Kamiński — Kierownik Strefy Forecourt & Parkingów',
-        description: 'Podjazd pasażerski Kiss & Fly przed Terminalem T2 GDN: pasy drop-off, oznakowanie limitu 10 min, zatoki wózków bagażowych i płynność ruchu.',
+        description: 'Pasy ruchu przed Terminalem T2, zatoczki postoju krótkoterminowego (limit 10 min), przejścia dla pieszych oraz zatoki wózków bagażowych.',
         departmentKpis: [
           { id: 'kf-5s', dept: 'Lean 5S', score: 76, summary: 'Wymagane odnowienie linii poziomych oraz montaż tablic High-Impact 10 min przed zatoką.', capaCategory: '5S' },
-          { id: 'kf-qa', dept: 'Jakość & PRM', score: 90, summary: 'Zatoki PRM i przejścia piesze oznakowane, drobne uzupełnienie interkomu asysty.', capaCategory: 'PRM' },
+          { id: 'kf-qa', dept: 'Jakość / ISO', score: 90, summary: 'Zatoki PRM i przejścia piesze oznakowane, drobne uzupełnienie interkomu asysty.', capaCategory: 'PRM' },
           { id: 'kf-bhp', dept: 'BHP / EHS', score: 89, summary: 'Nawierzchnia i oświetlenie poprawne; jeden słupek U-12a wymaga wymiany.', capaCategory: 'BHP' },
-          { id: 'kf-ops', dept: 'Operacje Lotnicze', score: 100, summary: '100% zgodności procedury przejazdu pojazdów służb lotniskowych i karetek.', capaCategory: 'OPS' }
+          { id: 'kf-ops', dept: 'Operacje', score: 100, summary: '100% zgodności procedury przejazdu pojazdów służb lotniskowych i karetek.', capaCategory: 'OPS' }
         ],
         icon: `<svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>`
       },
       {
-        id: 'ramp',
-        name: 'Płyta i Sprzęt GSE',
-        subtitle: 'Ramp & FOD',
-        shortName: 'Płyta & GSE',
-        code: 'APRON-1',
-        qrCode: 'QR-GDN-RAMP-22',
-        onTimeRate: 91,
-        defaultManager: 'R. Dąbrowski — Kierownik Obsługi Płyty (Ramp Manager)',
-        description: 'Stanowiska postojowe PPS 1–34, kontrola FOD przed i po podstawieniu statku powietrznego, strefa ERA oraz sprawność sprzętu GSE.',
+        id: 'pkm',
+        name: 'Stacja Kolejowa PKM & Komunikacja (Train / Bus / Taxi)',
+        subtitle: 'Przystanek PKM • Kładka T2 • Bus & Taxi',
+        shortName: 'Stacja PKM & Komunikacja',
+        code: 'PKM-TRAIN',
+        qrCode: 'QR-GDN-PKM-01',
+        onTimeRate: 96,
+        defaultManager: 'Ł. Kamiński — Kierownik Strefy Forecourt & Komunikacji GDN',
+        description: 'Przystanek Pomorskiej Kolei Metropolitalnej przy Terminalu T2, przeszklona kładka i zejście do hali głównej oraz stanowiska autobusowe i taxi.',
         departmentKpis: [
-          { id: 'ramp-ops', dept: 'Operacje Terminalowe', score: 92, summary: 'Punktualność podstawienia schodów, GPU i zabezpieczenia stożkami na PPS w normie.', capaCategory: 'OPS' },
-          { id: 'ramp-5s', dept: 'Lean & 5S', score: 86, summary: 'Oznaczenia stref odkładczych ERA i czystość stanowisk postojowych zachowane.', capaCategory: '5S' },
-          { id: 'ramp-bhp', dept: 'BHP / EHS', score: 88, summary: 'Sprawdzono kliny pod koła oraz kamizelki odblaskowe obsługi; drobne uzupełnienie FOD.', capaCategory: 'BHP' },
-          { id: 'ramp-ur', dept: 'Utrzymanie Ruchu', score: 100, summary: '100% zgodności przeglądów wózków GSE i oświetlenia masztów PPS.', capaCategory: 'UR' }
+          { id: 'pkm-ops', dept: 'Operacje', score: 94, summary: 'Płynność przesiadek pasażerów z pociągów PKM na podjazd autobusowy i postój taxi bardzo wysoka.', capaCategory: 'OPS' },
+          { id: 'pkm-ur', dept: 'Utrzymanie Ruchu', score: 89, summary: 'Schody ruchome i winda na peron sprawne; zaplanowano konserwację oświetlenia LED kładki.', capaCategory: 'UR' },
+          { id: 'pkm-qa', dept: 'Jakość / ISO', score: 100, summary: '100% zgodności oznaczeń kierunkowych PL/EN oraz tablic rozkładowych PKM/ZTM.', capaCategory: 'ISO' },
+          { id: 'pkm-bhp', dept: 'BHP / EHS', score: 92, summary: 'Nawierzchnia antypoślizgowa peronu i odwodnienie bez zastrzeżeń.', capaCategory: 'BHP' }
+        ],
+        icon: `<svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>`
+      },
+      {
+        id: 'departures',
+        name: 'Hala Odlotów & Check-in (Departures / Landside)',
+        subtitle: 'Check-in 1–28 • Self-Check-in • PRM',
+        shortName: 'Hala Odlotów & Check-in',
+        code: 'DEP-CHK',
+        qrCode: 'QR-GDN-DEP-T2',
+        onTimeRate: 97,
+        defaultManager: 'A. Wiśniewska — Kierownik Terminalu Pasażerskiego T2',
+        description: 'Główna hala ogólnodostępna Terminalu T2: wyspy odprawy biletowo-bagażowej (Check-in 1–28), automaty self-check-in, punkt PRM oraz drogi ewakuacyjne.',
+        departmentKpis: [
+          { id: 'dep-ops', dept: 'Operacje', score: 96, summary: 'Stanowiska Check-in 1–28 i automaty Self Bag Drop pracują płynnie bez kolejek.', capaCategory: 'OPS' },
+          { id: 'dep-5s', dept: 'Lean 5S', score: 94, summary: 'Wysoki standard czystości posadzek i wysp check-in; estetyczne ułożenie stojaków kolejkowych.', capaCategory: '5S' },
+          { id: 'dep-qa', dept: 'Jakość / ISO', score: 87, summary: 'Windy i pętla PRM sprawne; zalecono dodatkowy kaseton kierunkowy PRM przy wejściu głównym.', capaCategory: 'PRM' },
+          { id: 'dep-bhp', dept: 'BHP / EHS', score: 100, summary: '100% zgodności: pełna drożność wszystkich wyjść ewakuacyjnych oraz aktualne przeglądy ppoż.', capaCategory: 'BHP' }
+        ],
+        icon: `<svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>`
+      },
+      {
+        id: 'security',
+        name: 'Kontrola Bezpieczeństwa & Fast Track (Security Control)',
+        subtitle: 'Linie 1–10 • Fast Track • AVSEC',
+        shortName: 'Kontrola Bezpieczeństwa',
+        code: 'SEC-FT',
+        qrCode: 'QR-GDN-SEC-L2',
+        onTimeRate: 95,
+        defaultManager: 'M. Kowalczyk — Kierownik Kontroli Bezpieczeństwa SOL',
+        description: 'Centralne linie kontroli bezpieczeństwa w Terminalu T2 (Linie 1–10), wydzielony korytarz Fast Track, bramki WTMD, skanery EDS/RTG i Family Lane.',
+        departmentKpis: [
+          { id: 'sec-sec', dept: 'Security', score: 92, summary: 'Przepustowość linii EDS/RTG i obsada stanowisk SOL w godzinach szczytu w normie SLA (<8 min).', capaCategory: 'AVSEC' },
+          { id: 'sec-5s', dept: 'Lean 5S', score: 86, summary: 'Oznakowanie ścieżek pasażerskich czytelne; do korekty pozycja stojaka Family Lane przy linii 2.', capaCategory: '5S' },
+          { id: 'sec-sla', dept: 'Jakość / ISO', score: 84, summary: 'Monitorowany czas oczekiwania w Fast Track — rekomendowane wcześniejsze otwarcie linii rezerwowej.', capaCategory: 'SLA' },
+          { id: 'sec-bhp', dept: 'BHP / EHS', score: 100, summary: '100% zgodności: ergonomia stanowisk, maty antyzmęczeniowe i znaki strefy RTG wzorowe.', capaCategory: 'BHP' }
+        ],
+        icon: `<svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>`
+      },
+      {
+        id: 'schengen',
+        name: 'Bramki Odlotów — Strefa Schengen (Gates G11–G24)',
+        subtitle: 'Pirs Schengen • Rękawy PBB • FIDS',
+        shortName: 'Bramki Schengen (G11–G24)',
+        code: 'SCH-G11',
+        qrCode: 'QR-GDN-SCH-G15',
+        onTimeRate: 96,
+        defaultManager: 'M. Szymańska — Kierownik Obsługi Pasażerskiej T2',
+        description: 'Główny pirs odlotów dla lotów w strefie Schengen (bramki G11–G24) wraz z rękawami pasażerskimi PBB, poczekalniami i tablicami FIDS.',
+        departmentKpis: [
+          { id: 'sch-ops', dept: 'Operacje', score: 93, summary: 'Gotowość stanowisk boardingowych G11–G24 i płynność kolejkowania Priority/General.', capaCategory: 'OPS' },
+          { id: 'sch-5s', dept: 'Lean 5S', score: 84, summary: 'Drobne uzupełnienie cieniowania pod skanery BGR na bramce G15.', capaCategory: '5S' },
+          { id: 'sch-qa', dept: 'Jakość / ISO', score: 100, summary: '100% zgodności czytelności ekranów FIDS, komunikatów głosowych i czystości strefy siedzeń.', capaCategory: 'ISO' },
+          { id: 'sch-bhp', dept: 'BHP / EHS', score: 100, summary: '100% zgodności drożności rękawów PBB i progów antypoślizgowych.', capaCategory: 'BHP' }
         ],
         icon: `<svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>`
       },
       {
-        id: 'cabin',
-        name: 'Kabina Samolotu',
-        subtitle: 'Cabin Turnaround',
-        shortName: 'Kabina Samolotu',
-        code: 'CAB-OPS',
+        id: 'nonschengen',
+        name: 'Kontrola Graniczna & Strefa Non-Schengen (Border Control / Gates G25–G32 & Bus Gates)',
+        subtitle: 'Paszportowa • G25–G32 • Bus Gates',
+        shortName: 'Non-Schengen & Border (G25–G32)',
+        code: 'NSCH-G25',
+        qrCode: 'QR-GDN-NSCH-G27',
         onTimeRate: 94,
-        defaultManager: 'J. Mazur — Kierownik Sekcji Cabin Service',
-        description: 'Przygotowanie kabiny pasażerskiej podczas rotacji (Turnaround 25/35 min), kontrola wyposażenia awaryjnego, czystości i Security Search.',
+        defaultManager: 'M. Szymańska — Kierownik Obsługi Pasażerskiej T2',
+        description: 'Stanowiska kontroli paszportowej Straży Granicznej, bramki odlotów Non-Schengen (G25–G32), rękawy Non-Schengen oraz wyjścia autobusowe na płytę (Bus Gates).',
         departmentKpis: [
-          { id: 'cab-ops', dept: 'Operacje Terminalowe', score: 95, summary: 'Turnaround kabiny mieści się w limicie 25 minut na rejsach krótkodystansowych.', capaCategory: 'OPS' },
-          { id: 'cab-sec', dept: 'Security', score: 100, summary: '100% zgodności procedur Aircraft Security Search i plombowania szafek.', capaCategory: 'AVSEC' },
-          { id: 'cab-qa', dept: 'Jakość i ISO', score: 91, summary: 'Estetyka foteli, pasy ułożone na krzyż, pełne wyposażenie kieszeni fotelowych.', capaCategory: 'ISO' },
-          { id: 'cab-5s', dept: 'Lean & 5S', score: 94, summary: 'Wózki serwisowe i kuchnia galley uporządkowane według standardu 5S.', capaCategory: '5S' }
+          { id: 'nsch-sec', dept: 'Security', score: 95, summary: 'Szczelność separacji stref Schengen/Non-Schengen i nadzór kontroli paszportowej bez zastrzeżeń.', capaCategory: 'AVSEC' },
+          { id: 'nsch-5s', dept: 'Lean 5S', score: 78, summary: 'Niekompletny zestaw słupków Priority przy bramce G27 podczas fali lotów do UK.', capaCategory: '5S' },
+          { id: 'nsch-qa', dept: 'Jakość / ISO', score: 88, summary: 'Czytelność kierunkowskazów Non-Schengen i Bus Gates wymaga mocniejszego kontrastu.', capaCategory: 'ISO' },
+          { id: 'nsch-ops', dept: 'Operacje', score: 91, summary: 'Sprawny boarding z wyjść autobusowych (Bus Gates) na dolnym poziomie.', capaCategory: 'OPS' }
         ],
-        icon: `<svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`
+        icon: `<svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>`
       },
       {
-        id: 'hangar',
-        name: 'Hangar MRO i Narzędzia',
-        subtitle: '5S Lean & Tool Control',
-        shortName: 'Hangar MRO',
-        code: 'MRO-GDN',
-        onTimeRate: 98,
-        defaultManager: 'inż. D. Wójcik — Kierownik Obsługi Technicznej MRO',
-        description: 'Obsługa liniowa i bazowa Part-145, tablice cieni (Shadow Boards), kalibracja kluczy dynamometrycznych, standard 5S Lean i gospodarka chemią.',
+        id: 'arrivals_bhs',
+        name: 'Hala Przylotów & Sortownia Bagażowa (Arrivals / Baggage Claim & BHS)',
+        subtitle: 'Karuzele 1–5 • Sortownia BHS • Lost & Found',
+        shortName: 'Przyloty & Sortownia BHS',
+        code: 'ARR-BHS',
+        qrCode: 'QR-GDN-BHS-01',
+        onTimeRate: 92,
+        defaultManager: 'T. Zieliński — Kierownik Sortowni Bagażu BHS',
+        description: 'Karuzele odbioru bagażu rejestrowanego, sortownia bagażowa BHS, biuro bagażu zagubionego (Lost & Found), wyłączniki E-STOP oraz wyjście z hali przylotów.',
         departmentKpis: [
-          { id: 'mro-5s', dept: 'Lean & 5S', score: 97, summary: 'Tablice cieni kompletne, oznaczenia posadzki i szaf narzędziowych bardzo czytelne.', capaCategory: '5S' },
-          { id: 'mro-ur', dept: 'Utrzymanie Ruchu', score: 92, summary: 'Kalibracja kluczy dynamometrycznych i podnośników aktualna; jedno stanowisko w przeglądzie.', capaCategory: 'UR' },
-          { id: 'mro-qa', dept: 'Jakość i ISO', score: 100, summary: '100% zgodności dokumentacji Part-145 i etykietowania chemii lotniczej.', capaCategory: 'ISO' },
-          { id: 'mro-bhp', dept: 'BHP / EHS', score: 95, summary: 'Zabezpieczenie prac na wysokości oraz wentylacja stanowisk w pełni zgodne.', capaCategory: 'BHP' }
+          { id: 'bhs-log', dept: 'Obsługa BHS', score: 84, summary: 'Terminowość podawania bagażu na karuzele odbiorcze dobra; drobny niedobór wózków w sektorze B.', capaCategory: 'BHS' },
+          { id: 'bhs-5s', dept: 'Lean 5S', score: 70, summary: 'Wytarte linie wyznaczające ciągi komunikacyjne wózków i folie pod fotokomórką karuzeli 2.', capaCategory: '5S' },
+          { id: 'bhs-ur', dept: 'Utrzymanie Ruchu', score: 86, summary: 'Zaplanowana wymiana rolki łożyska na przenośniku B-04 podczas nocnej przerwy technicznej.', capaCategory: 'UR' },
+          { id: 'bhs-bhp', dept: 'BHP / EHS', score: 62, summary: 'Priorytet: częściowo zastawione wyjście ewakuacyjne EW-3 paletami oraz dostęp do przycisku E-STOP.', capaCategory: 'BHP' }
         ],
-        icon: `<svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>`
-      },
-      {
-        id: 'cargo',
-        name: 'Cargo i Logistyka',
-        subtitle: 'ULD & DGR Handling',
-        shortName: 'Cargo & Logistyka',
-        code: 'CARGO-E',
-        onTimeRate: 93,
-        defaultManager: 'P. Kaczmarek — Kierownik Terminalu Cargo GDN',
-        description: 'Terminal Cargo GDN, kontrola jednostek ładunkowych ULD, separacja materiałów niebezpiecznych IATA DGR oraz doki załadunkowe.',
-        departmentKpis: [
-          { id: 'cargo-ops', dept: 'Operacje Terminalowe', score: 91, summary: 'Sprawność doków przeładunkowych i ważenia ULD na wysokim poziomie.', capaCategory: 'OPS' },
-          { id: 'cargo-sec', dept: 'Security', score: 96, summary: 'Skanowanie frachtu i kontrola dostępu strefy zastrzeżonej Cargo zgodne.', capaCategory: 'AVSEC' },
-          { id: 'cargo-bhp', dept: 'BHP / EHS', score: 87, summary: 'Separacja materiałów IATA DGR poprawna; do poprawy widoczność luster najazdowych w doku 2.', capaCategory: 'BHP' },
-          { id: 'cargo-5s', dept: 'Lean & 5S', score: 90, summary: 'Regały i pola paletowe opisane kodami QR oraz liniami strefowymi.', capaCategory: '5S' }
-        ],
-        icon: `<svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>`
+        icon: `<svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>`
       }
     ];
   }
@@ -539,19 +513,40 @@
   function getDefaultTemplates() {
     return [
       {
+        id: 'tpl-gdn-pkm',
+        zoneId: 'pkm',
+        quickCard: true,
+        is5S: false,
+        auditType: 'ops',
+        code: 'GDN-PKM-01',
+        name: 'Audyt Stacji PKM & Komunikacji (Train / Bus / Taxi)',
+        shortDesc: 'Przystanek PKM przy Terminalu T2, kładka pasażerska, windy, schody ruchome oraz stanowiska bus/taxi.',
+        durationMin: 12,
+        defaultLocation: 'Stacja PKM Gdańsk Port Lotniczy • Kładka T2',
+        items: [
+          { id: 'pkm-1', category: 'OPS', text: 'Czytelne tablice kierunkowe PL/EN prowadzące z peronów PKM przez kładkę do Hali Odlotów T2' },
+          { id: 'pkm-2', category: 'UR', text: 'Pełna sprawność schodów ruchomych, wind oraz oświetlenia LED w kładce łączącej PKM z terminalem' },
+          { id: 'pkm-3', category: 'S3 — Seiso', text: 'Czystość peronów PKM, przeszkleń kładki oraz wiat przystankowych ZTM/bus (brak śmieci i zatorów)' },
+          { id: 'pkm-4', category: 'BHP', text: 'Nawierzchnia antypoślizgowa na kładce i zejściu oraz drożność dróg ewakuacyjnych z peronu' },
+          { id: 'pkm-5', category: 'OPS', text: 'Wyraźne wydzielenie stanowisk autobusowych (ZTM/FlixBus) od postoju licencjonowanych taksówek' },
+          { id: 'pkm-6', category: 'ISO', text: 'Sprawny punkt wezwania asysty PRM oraz czytelne rozkłady jazdy PKM i połączeń autobusowych' },
+          { id: 'pkm-7', category: 'S2 — Seiton', text: 'Uporządkowane punkty odkładcze wózków bagażowych przy wyjściu z kładki kolejowej' }
+        ]
+      },
+      {
         id: 'tpl-gdn-security',
         zoneId: 'security',
         quickCard: true,
         is5S: false,
         auditType: 'avsec',
         code: 'GDN-SEC-01',
-        name: 'Audyt Security Check — Przepustowość i AVSEC',
-        shortDesc: 'Stanowiska kontroli bezpieczeństwa, czas kolejki PAX, Fast Track, bramki WTMD i kuwety.',
+        name: 'Audyt Kontroli Bezpieczeństwa & Fast Track',
+        shortDesc: 'Centralne linie kontroli bezpieczeństwa (Linie 1–10), korytarz Fast Track, bramki WTMD i kuwety.',
         durationMin: 12,
-        defaultLocation: 'Security Check • Linia 2 (Terminal T2)',
+        defaultLocation: 'Kontrola Bezpieczeństwa • Linia 2 / Fast Track',
         items: [
           { id: 'sec-1', category: 'OPS', text: 'Średni czas oczekiwania pasażera w kolejce do kontroli < 10 min (pomiar i otwarcie linii rezerwowych)' },
-          { id: 'sec-2', category: 'S2 — Seiton', text: 'Czytelne oznakowanie ścieżek Fast Track, Family Lane, PRM oraz kierunków do stanowisk 1–10' },
+          { id: 'sec-2', category: 'S2 — Seiton', text: 'Czytelne oznakowanie ścieżek Fast Track, Family Lane, PRM oraz kierunków do linii 1–10' },
           { id: 'sec-3', category: 'AVSEC', text: 'Prawidłowe rozmieszczenie i test codzienny bramek magnetycznych WTMD oraz skanerów ETD/EDS' },
           { id: 'sec-4', category: 'S3 — Seiso', text: 'Ciągłość powrotu kuwet bagażowych na rolkach automatycznych i brak zatorów w strefie przepakowywania' },
           { id: 'sec-5', category: 'AVSEC', text: 'Czytelne instrukcje 100 ml płynów / elektronika przed wejściem na linię kontroli' },
@@ -562,66 +557,87 @@
       },
       {
         id: 'tpl-gate-boarding',
-        zoneId: 'gates',
+        zoneId: 'schengen',
         quickCard: true,
         is5S: false,
         auditType: 'ops',
-        code: 'GDN-GATE-02',
-        name: 'Audyt Bramki Odlotów (Gates A1–A12 / Non-Schengen)',
-        shortDesc: 'Porządek w strefie, tablice FIDS, kontrola dostępu Non-Schengen i gotowość stanowisk boardingowych.',
+        code: 'GDN-SCH-02',
+        name: 'Audyt Bramek Odlotów — Strefa Schengen (G11–G24)',
+        shortDesc: 'Pirs odlotów Schengen (G11–G24): rękawy PBB, poczekalnie, tablice FIDS i gotowość boardingu.',
         durationMin: 10,
-        defaultLocation: 'Gate A4 (Strefa Non-Schengen)',
+        defaultLocation: 'Pirs Schengen • Bramki G15–G16',
         items: [
-          { id: 'g1', category: 'OPS', text: 'Poprawność danych rejsu, numeru gate i statusu na monitorach FIDS nad bramką' },
-          { id: 'g2', category: 'AVSEC', text: 'Drzwi prowadzące na płytę / rękaw PBB oraz śluza Non-Schengen zabezpieczone pod nadzorem KD' },
-          { id: 'g3', category: 'S2 — Seiton', text: 'Wyznaczone strefy Priority / General Boarding za pomocą kompletnych słupków taśmowych' },
-          { id: 'g4', category: 'OPS', text: 'Sprawność skanerów kart pokładowych (BGR), drukarek bagażowych oraz łączności TETRA przy bramce' },
+          { id: 'g1', category: 'OPS', text: 'Poprawność danych rejsu, numeru bramki G11–G24 i statusu na monitorach FIDS' },
+          { id: 'g2', category: 'AVSEC', text: 'Drzwi prowadzące na płytę / rękaw PBB zabezpieczone pod nadzorem kontroli dostępu KD' },
+          { id: 'g3', category: 'S2 — Seiton', text: 'Wyznaczone strefy Priority / General Boarding oraz cieniowane miejsce pod skanery BGR przy bramce' },
+          { id: 'g4', category: 'OPS', text: 'Sprawność skanerów kart pokładowych (BGR), drukarek bagażowych oraz łączności przy bramce' },
           { id: 'g5', category: 'BHP', text: 'Droga ewakuacyjna oraz przejście do rękawa wolne od przeszkód i wózków bagażowych' },
-          { id: 'g6', category: 'S3 — Seiso', text: 'Stan miarki bagażu podręcznego (Sizer), czystość lady gate-owej i strefy siedzeń wokół bramki' },
-          { id: 'g7', category: 'AVSEC', text: 'Weryfikacja identyfikatorów lotniskowych personelu obsługi naziemnej w strefie gate' }
+          { id: 'g6', category: 'S3 — Seiso', text: 'Stan miarki bagażu podręcznego (Sizer), czystość lady bramki i strefy siedzeń w pirsie Schengen' },
+          { id: 'g7', category: 'AVSEC', text: 'Weryfikacja identyfikatorów lotniskowych personelu obsługi w pirsie Schengen' }
+        ]
+      },
+      {
+        id: 'tpl-gdn-nonschengen',
+        zoneId: 'nonschengen',
+        quickCard: true,
+        is5S: false,
+        auditType: 'avsec',
+        code: 'GDN-NSCH-03',
+        name: 'Audyt Kontroli Granicznej & Strefy Non-Schengen (G25–G32)',
+        shortDesc: 'Stanowiska paszportowe Border Control, bramki Non-Schengen G25–G32 oraz Bus Gates na płytę.',
+        durationMin: 14,
+        defaultLocation: 'Kontrola Graniczna • Bramki G27–G28 / Bus Gates',
+        items: [
+          { id: 'ns1', category: 'AVSEC', text: 'Szczelność separacji stref Schengen / Non-Schengen i zabezpieczenie przejść granicznych' },
+          { id: 'ns2', category: 'OPS', text: 'Sprawny przepływ kolejek do kabin kontroli paszportowej oraz bramek biometrycznych ABC' },
+          { id: 'ns3', category: 'S2 — Seiton', text: 'Kompletne słupki taśmowe Priority / All Passports oraz widoczne oznaczenie kierunków Bus Gates' },
+          { id: 'ns4', category: 'ISO', text: 'Kontrastowe i spójne oznaczenia PL/EN prowadzące od kontroli granicznej do G25–G32' },
+          { id: 'ns5', category: 'OPS', text: 'Gotowość stanowisk boardingowych Bus Gates (zejścia autobusowe na dolnym poziomie) i łączność z rampą' },
+          { id: 'ns6', category: 'BHP', text: 'Drożność klatek schodowych, progów rękawów PBB oraz dostępność sprzętu ppoż.' },
+          { id: 'ns7', category: 'S3 — Seiso', text: 'Czystość strefy oczekiwania Non-Schengen, strefy bezcłowej oraz toalet w pirsie wschodnim' }
         ]
       },
       {
         id: 'tpl-gdn-bhs',
-        zoneId: 'bhs',
+        zoneId: 'arrivals_bhs',
         quickCard: true,
         is5S: true,
         auditType: 'lean5s',
         code: 'GDN-BHS-5S',
-        name: 'Audyt 5S & BHP — Sortownia Bagażowa (BHS)',
-        shortDesc: 'Standardy 5S w sortowni BHS, wyłączniki E-STOP, oznakowanie ciągów wózków i bezpieczeństwo pracy.',
+        name: 'Audyt Hali Przylotów & Sortowni Bagażowej (BHS)',
+        shortDesc: 'Karuzele odbioru bagażu 1–5, sortownia BHS, biuro Lost & Found, wyłączniki E-STOP i ciągi 5S.',
         durationMin: 16,
-        defaultLocation: 'Sortownia BHS • Karuzela odlotowa 2',
+        defaultLocation: 'Hala Przylotów & Sortownia BHS • Karuzela 2',
         items: [
-          { id: 'bhs-1', category: 'S1 — Seiri', text: 'Brak zbędnych uszkodzonych palet, pustych kontenerów i porzuconych elementów w strefie sortowania BHS' },
-          { id: 'bhs-2', category: 'S2 — Seiton', text: 'Wyraźne, kontrastowe oznakowanie ciągów komunikacyjnych dla ciągników i wózków bagażowych' },
-          { id: 'bhs-3', category: 'BHP', text: 'Wszystkie przyciski awaryjnego zatrzymania E-STOP na przenośnikach BHS opisane i wolne od zasłonięcia' },
+          { id: 'bhs-1', category: 'S1 — Seiri', text: 'Brak zbędnych uszkodzonych palet, pustych kontenerów i porzuconych elementów w strefie BHS' },
+          { id: 'bhs-2', category: 'S2 — Seiton', text: 'Wyraźne, kontrastowe oznakowanie ciągów komunikacyjnych dla wózków bagażowych' },
+          { id: 'bhs-3', category: 'BHP', text: 'Wszystkie przyciski awaryjnego zatrzymania E-STOP na karuzelach i taśmach BHS wolne od zasłonięcia' },
           { id: 'bhs-4', category: 'S3 — Seiso', text: 'Fotokomórki i rolki przenośników taśmowych czyste, wolne od zerwanych przywieszek i folii stretch' },
           { id: 'bhs-5', category: 'BHP', text: 'Personel sortowni stosuje wymagane ŚOI: kamizelki Hi-Vis, obuwie S3 oraz ochronniki słuchu' },
-          { id: 'bhs-6', category: 'S4 — Seiketsu', text: 'Jednoznaczne tablice wizualne przypisania rynien bagażowych do rejsów oraz stanowisk kierunkowych' },
-          { id: 'bhs-7', category: 'BHP', text: 'Wyjścia ewakuacyjne i punkty ppoż. w hali sortowni w 100% drożne i widoczne' },
+          { id: 'bhs-6', category: 'S4 — Seiketsu', text: 'Czytelne oznaczenia karuzel odbioru bagażu 1–5 w Hali Przylotów oraz stanowiska Lost & Found' },
+          { id: 'bhs-7', category: 'BHP', text: 'Wyjścia ewakuacyjne (w tym EW-3) i punkty ppoż. w BHS oraz Hali Przylotów w 100% drożne' },
           { id: 'bhs-8', category: 'FOD', text: 'Posadzka wolna od resztek kółek walizek, pasów spinających oraz wycieków z siłowników' },
-          { id: 'bhs-9', category: 'S5 — Shitsuke', text: 'Prowadzone są obchody czystości BHS między szczytami odlotowymi (06:00 / 13:00 / 20:00)' },
+          { id: 'bhs-9', category: 'S5 — Shitsuke', text: 'Prowadzone są obchody czystości BHS między falami przylotów (06:00 / 13:00 / 20:00)' },
           { id: 'bhs-10', category: 'OPS', text: 'Stanowisko bagażu ponadgabarytowego (OOG) oraz skaner HBS działają płynnie bez alarmów zatoru' }
         ]
       },
       {
         id: 'tpl-gdn-landside',
-        zoneId: 'landside',
+        zoneId: 'departures',
         quickCard: true,
         is5S: false,
         auditType: 'ops',
-        code: 'GDN-LAND-04',
-        name: 'Audyt Terminalu i Dostępności PRM (Landside)',
-        shortDesc: 'Czystość hali głównej, dostępność PRM (windy, oznaczenia), wayfinding i drożność wyjść ewakuacyjnych.',
+        code: 'GDN-DEP-04',
+        name: 'Audyt Hali Odlotów & Check-in (Departures / Landside)',
+        shortDesc: 'Hala ogólnodostępna, stanowiska Check-in 1–28, automaty self-check-in, punkt PRM i wyjścia ewakuacyjne.',
         durationMin: 12,
-        defaultLocation: 'Hala Główna T2 • Strefa Landside',
+        defaultLocation: 'Hala Odlotów T2 • Check-in 1–28 & Punkt PRM',
         items: [
-          { id: 'lnd-1', category: 'S3 — Seiso', text: 'Czystość posadzki hali głównej, przeszkleń terminala oraz toalet ogólnodostępnych (brak śliskich plam)' },
+          { id: 'lnd-1', category: 'S3 — Seiso', text: 'Czystość posadzki hali odlotów, przeszkleń terminala oraz toalet ogólnodostępnych (brak śliskich plam)' },
           { id: 'lnd-2', category: 'OPS', text: 'Pełna sprawność wind, schodów ruchomych i pochylni obsługujących pasażerów PRM' },
-          { id: 'lnd-3', category: 'S2 — Seiton', text: 'Punkty wezwania asysty PRM, strefy zbiórki oraz piktogramy z opisami Braille’a czytelne i niezasłonięte' },
-          { id: 'lnd-4', category: 'BHP', text: 'Wszystkie wyjścia ewakuacyjne Landside odblokowane, podświetlone i całkowicie drożne' },
-          { id: 'lnd-5', category: 'S4 — Seiketsu', text: 'Wayfinding do stref Check-in, Security Check, SKM/PKM oraz bagażowni spójny w PL/EN' },
+          { id: 'lnd-3', category: 'S2 — Seiton', text: 'Punkty wezwania asysty PRM, automaty self-check-in oraz piktogramy Braille’a czytelne i niezasłonięte' },
+          { id: 'lnd-4', category: 'BHP', text: 'Wszystkie wyjścia ewakuacyjne Hali Odlotów odblokowane, podświetlone i całkowicie drożne' },
+          { id: 'lnd-5', category: 'S4 — Seiketsu', text: 'Wayfinding do stref Check-in 1–28, Security Control oraz Stacji PKM spójny w PL/EN' },
           { id: 'lnd-6', category: 'AVSEC', text: 'Kosze na odpady z przeźroczystymi workami opróżniane regularnie; brak porzuconych pakunków' },
           { id: 'lnd-7', category: 'OPS', text: 'Stanowiska odprawy biletowo-bagażowej (Check-in 1–28) i strefy Self Bag Drop czyste oraz oznakowane' },
           { id: 'lnd-8', category: 'S5 — Shitsuke', text: 'Harmonogram serwisu porządkowego i obchody dyżurnego Terminalu realizowane zgodnie z planem' }
@@ -634,10 +650,10 @@
         is5S: true,
         auditType: 'lean5s',
         code: '5S-LEAN-KF',
-        name: 'Audyt 5S LEAN — Strefa Kiss & Fly',
+        name: 'Audyt 5S LEAN — Strefa Kiss & Fly (Podjazd T2)',
         shortDesc: 'Pełny audyt Lean Management 5S (Seiri, Seiton, Seiso, Seiketsu, Shitsuke — 25 pytań po 5 na filar).',
         durationMin: 20,
-        defaultLocation: 'Kiss & Fly Zone — Terminal Forecourt GDN',
+        defaultLocation: 'Strefa Kiss & Fly • Podjazd przed Terminalem T2',
         items: [
           { id: 'kf-s1-1', category: 'S1 — Seiri', text: 'Czy brak jest bezpośrednich zagrożeń bezpieczeństwa (np. wycieki paliwa/oleju, rozbite szkło, ostre krawędzie)?' },
           { id: 'kf-s1-2', category: 'S1 — Seiri', text: 'Czy wszystkie znaki są aktualne i zgodne z obowiązującą organizacją ruchu (brak nieaktualnych lub sprzecznych tablic)?' },
@@ -667,103 +683,16 @@
         ]
       },
       {
-        id: 'tpl-ramp-fod',
-        zoneId: 'ramp',
-        quickCard: false,
-        is5S: false,
-        auditType: 'bhp',
-        code: 'CHK-RAMP-03',
-        name: 'Inspekcja FOD Stanowiska',
-        shortDesc: 'Czystość strefy ERA, podstawki pod koła, pachołki, sprzęt GSE.',
-        durationMin: 15,
-        defaultLocation: 'Stand 22 (PPS-1)',
-        items: [
-          { id: 'r1', category: 'FOD', text: 'Przejście FOD Walk po całej strefie ERA (Equipment Restraint Area) przed kołowaniem samolotu' },
-          { id: 'r2', category: 'FOD', text: 'Pojemniki FOD Bin na stanowisku opróżnione, zamknięte i zabezpieczone przed wywianiem przez podmuch silnika' },
-          { id: 'r3', category: 'BHP', text: 'Sprzęt GSE zaparkowany wyłącznie poza czerwoną linią ERA z zaciągniętym hamulcem postojowym' },
-          { id: 'r4', category: 'S2 — Seiton', text: 'Komplet sprawnych podstawek pod koła (Chocks) oraz pachołków ostrzegawczych (min. 6 szt.) gotowy w uchwytach' },
-          { id: 'r5', category: 'BHP', text: 'Brak plam paliwa JET A-1, płynu hydraulicznego lub glikolu na nawierzchni betonu stanowiska' },
-          { id: 'r6', category: 'BHP', text: 'Personel handlingowy wyposażony w kamizelki Hi-Vis EN ISO 20471 oraz ochronniki słuchu' },
-          { id: 'r7', category: 'OPS', text: 'Sprawność przycisku Emergency Fuel Shut-Off oraz dostępność gaśnicy przewoźnej 50 kg na stanowisku' },
-          { id: 'r8', category: 'FOD', text: 'Brak luźnych folii stretch, opasek bagażowych i elementów mocowań w promieniu 30 m od osi stanowiska' }
-        ]
-      },
-      {
-        id: 'tpl-hangar-5s',
-        zoneId: 'hangar',
-        quickCard: false,
-        is5S: true,
-        auditType: 'lean5s',
-        code: '5S-LEAN-MRO',
-        name: 'Audyt 5S LEAN — Hangar MRO',
-        shortDesc: 'Metodyka 5S Lean w obsłudze Part-145: Seiri, Seiton (Shadow Boards), Seiso, Seiketsu, Shitsuke.',
-        durationMin: 18,
-        defaultLocation: 'Hangar MRO — Zatoka B',
-        items: [
-          { id: 'h1', category: 'S1 — Seiri', text: 'Czy ze strefy obsługowej statku powietrznego usunięto zbędne narzędzia, opakowania i części z poprzednich zleceń?' },
-          { id: 'h2', category: 'S1 — Seiri', text: 'Czy części niezdatne (Unserviceable — czerwone zawieszki) są natychmiast odseparowane od części zdatnych (EASA Form 1)?' },
-          { id: 'h3', category: 'S2 — Seiton', text: 'Czy tablice cieni (Shadow Boards) wykazują 100% kompletności narzędzi lub czytelne żetony pobrania mechanika?' },
-          { id: 'h4', category: 'S2 — Seiton', text: 'Czy podesty obsługowe, kable GPU oraz przewody pneumatyczne są ułożone w wyznaczonych korytarzach i osłonach?' },
-          { id: 'h5', category: 'S3 — Seiso', text: 'Czy posadzka pod kadłubem i wokół podnośników jest czysta, wolna od wycieków hydraulicznych, nitów i drutu Lockwire?' },
-          { id: 'h6', category: 'S3 — Seiso', text: 'Czy sprzęt pomiarowy i oświetlenie inspekcyjne są czyste oraz pozbawione uszkodzeń mechanicznych?' },
-          { id: 'h7', category: 'S4 — Seiketsu', text: 'Czy wszystkie klucze dynamometryczne posiadają ważne, czytelne naklejki kalibracyjne zgodne z rejestrem?' },
-          { id: 'h8', category: 'S4 — Seiketsu', text: 'Czy chemia lotnicza przechowywana jest wyłącznie w szafach ognioodpornych z aktualnymi kartami SDS w języku polskim?' },
-          { id: 'h9', category: 'S5 — Shitsuke', text: 'Czy po zakończeniu zmiany realizowany jest udokumentowany Tool Control Check i obchód FOD?' },
-          { id: 'h10', category: 'S5 — Shitsuke', text: 'Czy personel MRO aktywnie zgłasza odchylenia i utrzymuje dyscyplinę oznakowania Remove Before Flight?' }
-        ]
-      },
-      {
-        id: 'tpl-cabin-turnaround',
-        zoneId: 'cabin',
-        quickCard: false,
-        is5S: false,
-        auditType: 'ops',
-        code: 'CHK-CAB-02',
-        name: 'Odbiór Kabiny B737/A320',
-        shortDesc: 'Czystość kabiny, kamizelki ratunkowe, Cabin Security Search, Galley.',
-        durationMin: 12,
-        defaultLocation: 'Stand 18',
-        items: [
-          { id: 'c1', category: 'AVSEC', text: 'Przeprowadzono kontrolę bezpieczeństwa schowków nad głowami (Overhead Bins) i kieszeni foteli' },
-          { id: 'c2', category: 'BHP', text: 'Obecność i plombowanie kamizelek ratunkowych pod fotelami pasażerskimi (wyrywkowa próba 10 rzędów)' },
-          { id: 'c3', category: 'S2 — Seiton', text: 'Karty bezpieczeństwa (Safety Cards) zgodne z typem statku powietrznego i kompletne w kieszeniach' },
-          { id: 'c4', category: 'S3 — Seiso', text: 'Czystość stref Galley (przód/tył), zablokowane zamki wózków cateringowych (Trolley Latches Engaged)' },
-          { id: 'c5', category: 'BHP', text: 'Toalety (Lavatories): sprawność spłukiwania, uzupełnione środki higieniczne, czysty kosz z klapą przeciwpożarową' },
-          { id: 'c6', category: 'FOD', text: 'Podłoga w przejściu głównym i przy progach drzwi L1/L2 wolna od drobnych elementów FOD i płynów' },
-          { id: 'c7', category: 'BHP', text: 'Pasy bezpieczeństwa ułożone krzyżowo na fotelach, brak uszkodzeń klamer i tapicerki' }
-        ]
-      },
-      {
-        id: 'tpl-cargo-uld',
-        zoneId: 'cargo',
-        quickCard: false,
-        is5S: false,
-        auditType: 'bhp',
-        code: 'CHK-CRG-05',
-        name: 'Kontrola ULD i Magazynu DGR',
-        shortDesc: 'Zdatność kontenerów i palet ULD, separacja materiałów niebezpiecznych IATA DGR.',
-        durationMin: 18,
-        defaultLocation: 'Terminal Cargo — Sektor DGR',
-        items: [
-          { id: 'cg1', category: 'OPS', text: 'Kontenery i palety ULD (AKE/PMC) wolne od pęknięć płyty bazowej, sprawność zamków i siatek zabezpieczających' },
-          { id: 'cg2', category: 'BHP', text: 'Przesyłki Dangerous Goods (IATA DGR) oznakowane właściwymi etykietami klas zagrożenia i odseparowane zgodnie z tabelą 9.3.A' },
-          { id: 'cg3', category: 'FOD', text: 'Strefa doków rozładunkowych i rolek transportowych Ball Mat wolna od odłamków drewna z palet i taśm spinających' },
-          { id: 'cg4', category: 'AVSEC', text: 'Plomby bezpieczeństwa i status SPX/SCO zweryfikowane w dokumentacji e-AWB przed wydaniem na płytę' },
-          { id: 'cg5', category: 'BHP', text: 'Dostępność zestawu awaryjnego DGR Spill Kit oraz drożność prysznica bezpieczeństwa' },
-          { id: 'cg6', category: 'S2 — Seiton', text: 'Wózki Dolly zaparkowane w wyznaczonych polach odkładczych z zablokowanymi obrotnicami' }
-        ]
-      },
-      {
         id: 'tpl-lean-5s-master',
-        zoneId: 'bhs',
+        zoneId: 'arrivals_bhs',
         quickCard: true,
         is5S: true,
         auditType: 'lean5s',
         code: 'LEAN-5S-25',
         name: 'Audyt Lean / 5S — Pełny Standard 5×5 (GDN)',
-        shortDesc: 'Uniwersalny standard 5S (25 pytań — po 5 na Seiri, Seiton, Seiso, Seiketsu, Shitsuke) dla stref GDN.',
+        shortDesc: 'Uniwersalny standard 5S (25 pytań — po 5 na Seiri, Seiton, Seiso, Seiketsu, Shitsuke) dla stref T2 GDN.',
         durationMin: 22,
-        defaultLocation: 'Sortownia BHS / Zaplecze Operacyjne GDN',
+        defaultLocation: 'Hala Przylotów & Sortownia BHS • Terminal T2',
         items: [
           { id: 'l5s-1', category: 'S1 — Seiri', text: 'Czy na stanowisku brak jest zbędnych przedmiotów, opakowań i materiałów nieużywanych na bieżącej zmianie?' },
           { id: 'l5s-2', category: 'S1 — Seiri', text: 'Czy nieużywany lub uszkodzony sprzęt oraz narzędzia zostały usunięte ze strefy operacyjnej?' },
@@ -794,19 +723,19 @@
       },
       {
         id: 'tpl-gdn-iso',
-        zoneId: 'landside',
+        zoneId: 'departures',
         quickCard: false,
         is5S: false,
         auditType: 'iso',
         code: 'ISO-9001-GDN',
-        name: 'Audyt Jakości ISO 9001 & Dokumentacji GDN',
-        shortDesc: 'Nadzór nad dokumentacją systemową, rejestrem CAPA, kalibracją i obsługą pasażera wg ISO 9001.',
+        name: 'Audyt Jakości ISO 9001 & Dokumentacji T2 GDN',
+        shortDesc: 'Nadzór nad dokumentacją systemową, rejestrem CAPA, kalibracją wag i obsługą pasażera wg ISO 9001.',
         durationMin: 15,
-        defaultLocation: 'Terminal T2 • Biuro Operacyjne & Landside',
+        defaultLocation: 'Hala Odlotów & Check-in • Terminal T2',
         items: [
           { id: 'iso-1', category: 'OPS', text: 'Dostępność wyłącznie aktualnych rewizji procedur QMS / EASA ADR na stanowiskach operacyjnych' },
           { id: 'iso-2', category: 'OPS', text: 'Kompletność zapisów operacyjnych i dzienników przekazania zmian w obszarze' },
-          { id: 'iso-3', category: 'S4 — Seiketsu', text: 'Ważne świadectwa wzorcowania / kalibracji urządzeń pomiarowych (wagi bagażowe, mierniki)' },
+          { id: 'iso-3', category: 'S4 — Seiketsu', text: 'Ważne świadectwa wzorcowania / kalibracji urządzeń pomiarowych (wagi bagażowe Check-in, mierniki)' },
           { id: 'iso-4', category: 'OPS', text: 'Skuteczność analizy przyczyn źródłowych (RCA) i zamykania niezgodności w rejestrze CAPA' },
           { id: 'iso-5', category: 'S5 — Shitsuke', text: 'Aktualne uprawnienia, szkolenia okresowe i matryca kompetencji personelu na zmianie' },
           { id: 'iso-6', category: 'OPS', text: 'Monitorowanie satysfakcji pasażerów i terminowość odpowiedzi na zgłoszenia reklamacyjne' },
@@ -816,23 +745,23 @@
       },
       {
         id: 'tpl-gdn-bhp',
-        zoneId: 'bhs',
+        zoneId: 'arrivals_bhs',
         quickCard: false,
         is5S: false,
         auditType: 'bhp',
         code: 'BHP-EHS-GDN',
-        name: 'Audyt BHP / EHS & Ppoż. Strefy Operacyjnej',
-        shortDesc: 'Kontrola środków ochrony indywidualnej (ŚOI), apteczek, gaśnic, kart SDS i dróg ewakuacyjnych.',
+        name: 'Audyt BHP / EHS & Ppoż. Terminalu T2 GDN',
+        shortDesc: 'Kontrola środków ochrony indywidualnej (ŚOI), apteczek, gaśnic, wyłączników E-STOP i dróg ewakuacyjnych.',
         durationMin: 14,
-        defaultLocation: 'Strefa Operacyjna BHS / Zaplecze T2',
+        defaultLocation: 'Hala Przylotów & Sortownia BHS • Terminal T2',
         items: [
           { id: 'bhp-1', category: 'BHP', text: 'Stosowanie wymaganych ŚOI (kamizelki odblaskowe, obuwie S3, ochronniki słuchu) przez 100% załogi' },
           { id: 'bhp-2', category: 'BHP', text: 'Drogi ewakuacyjne i wyjścia awakuacyjne w pełni drożne, oznakowane i niezablokowane ładunkiem' },
           { id: 'bhp-3', category: 'BHP', text: 'Gaśnice, hydranty i wyłączniki przeciwpożarowe dostępne z aktualnymi przeglądami UDT/ppoż.' },
           { id: 'bhp-4', category: 'BHP', text: 'Apteczki pierwszej pomocy i punkty przemywania oczu kompletne oraz terminowo kontrolowane' },
           { id: 'bhp-5', category: 'BHP', text: 'Substancje chemiczne przechowywane w atestowanych pojemnikach z aktualnymi kartami SDS' },
-          { id: 'bhp-6', category: 'BHP', text: 'Sprawność osłon części ruchomych, wyłączników E-STOP i blokad bezpieczeństwa na urządzeniach' },
-          { id: 'bhp-7', category: 'S2 — Seiton', text: 'Czytelne wyznaczenie ciągów pieszych oddzielonych od ruchu wózków widłowych i ciągników' },
+          { id: 'bhp-6', category: 'BHP', text: 'Sprawność osłon części ruchomych, wyłączników E-STOP i blokad bezpieczeństwa na urządzeniach BHS' },
+          { id: 'bhp-7', category: 'S2 — Seiton', text: 'Czytelne wyznaczenie ciągów pieszych oddzielonych od ruchu wózków bagażowych' },
           { id: 'bhp-8', category: 'BHP', text: 'Aktualne instrukcje stanowiskowe BHP oraz potwierdzone szkolenia okresowe pracowników' }
         ]
       }
@@ -1129,15 +1058,63 @@
         : { ...it, status: 'ok', note: '', remediation: '', priority: 'normal', photos: [] }
     );
 
+    const pkmTpl = templates.find((t) => t.id === 'tpl-gdn-pkm');
+    const pkmItems = pkmTpl.items.map((it) =>
+      it.id === 'pkm-2'
+        ? {
+            ...it,
+            status: 'fail',
+            priority: 'normal',
+            note: 'Słabsze oświetlenie LED w zachodniej części przeszklonej kładki łączącej perony PKM z T2.',
+            remediation: 'Wymienić 2 oprawy LED nad przejściem kładki PKM oraz wyczyścić oprawy kierunkowe.',
+            photos: []
+          }
+        : { ...it, status: 'ok', note: 'Sprawne i czyste.', remediation: '', priority: 'normal', photos: [] }
+    );
+
+    const nonSchTpl = templates.find((t) => t.id === 'tpl-gdn-nonschengen');
+    const nonSchItems = nonSchTpl.items.map((it) =>
+      it.id === 'ns3'
+        ? {
+            ...it,
+            status: 'fail',
+            priority: 'high',
+            note: 'Brak dwóch słupków kolejkowych Priority przy bramce Non-Schengen G27 przed odlotem.',
+            remediation: 'Uzupełnić słupki taśmowe i odnowić oznaczenie kierunkowskazów Bus Gates.',
+            photos: [photoGateTapeBefore]
+          }
+        : { ...it, status: 'ok', note: '', remediation: '', priority: 'normal', photos: [] }
+    );
+
     const audits = [
+      {
+        id: 'GDN-AUD-2026-0921',
+        templateId: 'tpl-gdn-pkm',
+        templateName: 'Audyt Stacji PKM & Komunikacji (Train / Bus / Taxi)',
+        is5S: false,
+        auditType: 'ops',
+        zoneId: 'pkm',
+        location: 'Stacja PKM Gdańsk Port Lotniczy • Kładka T2',
+        flightReg: 'PKM • KOMUNIKACJA',
+        auditor: 'inż. Dariusz Wójcik (Utrzymanie Ruchu)',
+        auditorDepartment: 'Utrzymanie Ruchu',
+        receiver: 'Ł. Kamiński — Kierownik Strefy Forecourt & Komunikacji GDN',
+        executiveNote: 'Połączenie kolejowe PKM, zatoki autobusowe oraz taxi działają bez zakłóceń. Do wymiany 2 oprawy LED w kładce.',
+        completedAt: shiftDateTimeISO(0, 10, 15),
+        score: 86,
+        counts: { ok: 6, fail: 1, na: 0 },
+        items: pkmItems,
+        auditorSignature: sigKowalski,
+        receiverSignature: sigMgrKF
+      },
       {
         id: 'GDN-AUD-2026-0920',
         templateId: 'tpl-gdn-security',
-        templateName: 'Audyt Security Check — Przepustowość i AVSEC',
+        templateName: 'Audyt Kontroli Bezpieczeństwa & Fast Track',
         is5S: false,
         auditType: 'avsec',
         zoneId: 'security',
-        location: 'Security Check • Linia 2 (Terminal T2)',
+        location: 'Kontrola Bezpieczeństwa • Linia 2 / Fast Track',
         flightReg: 'GDN T2 • PEAK 09:00',
         auditor: 'Jan Kowalski (Audytor Wiodący)',
         auditorDepartment: 'Kontrola Bezpieczeństwa (Security)',
@@ -1153,16 +1130,16 @@
       {
         id: 'GDN-AUD-2026-0919',
         templateId: 'tpl-gate-boarding',
-        templateName: 'Audyt Bramki Odlotów (Gates A1–A12 / Non-Schengen)',
+        templateName: 'Audyt Bramek Odlotów — Strefa Schengen (G11–G24)',
         is5S: false,
         auditType: 'ops',
-        zoneId: 'gates',
-        location: 'Gate A4 • Pirs Non-Schengen',
-        flightReg: 'FR4102 / SP-RSM',
+        zoneId: 'schengen',
+        location: 'Pirs Schengen • Bramki G15–G16',
+        flightReg: 'LO3835 / SP-LVG',
         auditor: 'P. Zielińska (Audytor Działowy)',
         auditorDepartment: 'Operacje Terminalowe',
         receiver: 'M. Szymańska — Kierownik Obsługi Pasażerskiej T2',
-        executiveNote: 'Bramka A4 gotowa technicznie i AVSEC, ale po raz kolejny wykryto brak kompletu słupków taśmowych Priority — zidentyfikowano problem powtarzalny.',
+        executiveNote: 'Pirs Schengen G11–G24 gotowy operacyjnie i AVSEC. Zaplanowano jedynie cieniowanie pod 2 skanery BGR przy bramce G15.',
         completedAt: shiftDateTimeISO(0, 8, 20),
         score: 86,
         counts: { ok: 6, fail: 1, na: 0 },
@@ -1173,16 +1150,16 @@
       {
         id: 'GDN-AUD-2026-0918',
         templateId: 'tpl-gdn-bhs',
-        templateName: 'Audyt 5S & BHP — Sortownia Bagażowa (BHS)',
+        templateName: 'Audyt Hali Przylotów & Sortowni Bagażowej (BHS)',
         is5S: true,
         auditType: 'lean5s',
-        zoneId: 'bhs',
-        location: 'Sortownia BHS • Karuzela 2',
+        zoneId: 'arrivals_bhs',
+        location: 'Hala Przylotów & Sortownia BHS • Karuzela 2',
         flightReg: 'BHS • SEKTOR B',
         auditor: 'Jan Kowalski (Audytor Wiodący)',
         auditorDepartment: 'Obsługa Bagażowa (BHS)',
         receiver: 'T. Zieliński — Kierownik Sortowni Bagażu BHS',
-        executiveNote: 'Wykryto zablokowane wyjście ewakuacyjne EW-3 paletami ULD (priorytet krytyczny) oraz nawracające zabrudzenia przywieszkami na linii 2.',
+        executiveNote: 'Wykryto zablokowane wyjście ewakuacyjne EW-3 w sortowni BHS (priorytet krytyczny) oraz zabrudzenia przywieszkami na karuzeli 2.',
         completedAt: shiftDateTimeISO(-1, 13, 10),
         score: 80,
         counts: { ok: 8, fail: 2, na: 0 },
@@ -1193,16 +1170,16 @@
       {
         id: 'GDN-AUD-2026-0917',
         templateId: 'tpl-gdn-landside',
-        templateName: 'Audyt Terminalu i Dostępności PRM (Landside)',
+        templateName: 'Audyt Hali Odlotów & Check-in (Departures / Landside)',
         is5S: false,
         auditType: 'iso',
-        zoneId: 'landside',
-        location: 'Hala Główna T2 • Strefa Landside',
-        flightReg: 'LANDSIDE T2 • PRM',
+        zoneId: 'departures',
+        location: 'Hala Odlotów T2 • Check-in 1–28 & Punkt PRM',
+        flightReg: 'DEPARTURES T2 • PRM',
         auditor: 'Anna Nowak (Audytor Działowy)',
         auditorDepartment: 'Jakość i ISO',
         receiver: 'A. Wiśniewska — Kierownik Terminalu Pasażerskiego T2',
-        executiveNote: 'Wzrost jakości przestrzeni Landside do 100%: wszystkie windy PRM, tablice Braille’a i wyjścia ewakuacyjne całkowicie drożne.',
+        executiveNote: 'Wzrost jakości Hali Odlotów & Check-in do 100%: wszystkie windy PRM, automaty self-check-in i wyjścia ewakuacyjne całkowicie drożne.',
         completedAt: shiftDateTimeISO(-1, 10, 30),
         score: 100,
         counts: { ok: 8, fail: 0, na: 0 },
@@ -1211,13 +1188,33 @@
         receiverSignature: sigMgrLand
       },
       {
+        id: 'GDN-AUD-2026-0916',
+        templateId: 'tpl-gdn-nonschengen',
+        templateName: 'Audyt Kontroli Granicznej & Strefy Non-Schengen (G25–G32)',
+        is5S: false,
+        auditType: 'avsec',
+        zoneId: 'nonschengen',
+        location: 'Kontrola Graniczna • Bramki G27–G28 / Bus Gates',
+        flightReg: 'FR4102 / SP-RSM',
+        auditor: 'P. Zielińska (AVSEC Quality Lead)',
+        auditorDepartment: 'Kontrola Bezpieczeństwa (Security)',
+        receiver: 'M. Szymańska — Kierownik Obsługi Pasażerskiej T2',
+        executiveNote: 'Separacja strefy Non-Schengen (G25–G32) i Bus Gates prawidłowa; wykryto powtarzalny brak 2 słupków Priority przy bramce G27.',
+        completedAt: shiftDateTimeISO(-2, 16, 40),
+        score: 86,
+        counts: { ok: 6, fail: 1, na: 0 },
+        items: nonSchItems,
+        auditorSignature: sigZielinska,
+        receiverSignature: sigMgrGates
+      },
+      {
         id: 'GDN-AUD-2026-0915',
         templateId: 'tpl-5s-lean-kissfly',
-        templateName: 'Audyt 5S LEAN — Strefa Kiss & Fly',
+        templateName: 'Audyt 5S LEAN — Strefa Kiss & Fly (Podjazd T2)',
         is5S: true,
         auditType: 'lean5s',
         zoneId: 'kissfly',
-        location: 'Kiss & Fly Zone — Terminal Forecourt GDN',
+        location: 'Strefa Kiss & Fly • Podjazd przed Terminalem T2',
         flightReg: 'LANDSIDE • T2 FORECOURT',
         auditor: 'Anna Nowak (Audytor Działowy)',
         auditorDepartment: 'Lean & Ciągłe Doskonalenie',
@@ -1232,17 +1229,17 @@
       },
       {
         id: 'GDN-AUD-2026-0912',
-        templateId: 'tpl-gate-boarding',
-        templateName: 'Audyt Bramki Odlotów (Gates A1–A12 / Non-Schengen)',
+        templateId: 'tpl-gdn-nonschengen',
+        templateName: 'Audyt Kontroli Granicznej & Strefy Non-Schengen (G25–G32)',
         is5S: false,
         auditType: 'ops',
-        zoneId: 'gates',
-        location: 'Gate A4 • Pirs Non-Schengen',
+        zoneId: 'nonschengen',
+        location: 'Bramka G27 • Pirs Non-Schengen',
         flightReg: 'W61605 / HA-LYG',
         auditor: 'P. Zielińska (Audytor Działowy)',
         auditorDepartment: 'Operacje Terminalowe',
         receiver: 'M. Szymańska — Kierownik Obsługi Pasażerskiej T2',
-        executiveNote: 'Poprzednia kontrola bramki A4 — wykryto brak słupków Priority przed odlotem.',
+        executiveNote: 'Poprzednia kontrola bramki G27 — wykryto brak słupków Priority przed odlotem.',
         completedAt: shiftDateTimeISO(-6, 15, 0),
         score: 86,
         counts: { ok: 6, fail: 1, na: 0 },
@@ -1253,11 +1250,11 @@
       {
         id: 'GDN-AUD-2026-0911',
         templateId: 'tpl-gdn-bhs',
-        templateName: 'Audyt 5S & BHP — Sortownia Bagażowa (BHS)',
+        templateName: 'Audyt Hali Przylotów & Sortowni Bagażowej (BHS)',
         is5S: true,
         auditType: 'bhp',
-        zoneId: 'bhs',
-        location: 'Sortownia BHS • Karuzela 2',
+        zoneId: 'arrivals_bhs',
+        location: 'Hala Przylotów & Sortownia BHS • Karuzela 2',
         flightReg: 'BHS • SEKTOR B',
         auditor: 'Jan Kowalski (Audytor Wiodący)',
         auditorDepartment: 'BHP / EHS',
@@ -1278,12 +1275,12 @@
         zoneId: 'kissfly',
         deptId: 'lean',
         templateId: 'tpl-5s-lean-kissfly',
-        templateName: 'Audyt 5S LEAN — Strefa Kiss & Fly',
+        templateName: 'Audyt 5S LEAN — Strefa Kiss & Fly (Podjazd T2)',
         title: 'AUDYT LEAN STREFY KISS & FLY',
         date: shiftDateISO(0),
         time: '09:00',
         endTime: '10:30',
-        location: 'Kiss & Fly • Podjazd Terminalu T2',
+        location: 'Strefa Kiss & Fly • Podjazd Terminalu T2',
         auditor: 'A. Nowak (Lean & Safety Manager)',
         recurrence: 'weekly',
         seriesId: 'SER-GDN-KF',
@@ -1294,12 +1291,12 @@
         zoneId: 'security',
         deptId: 'quality',
         templateId: 'tpl-gdn-iso',
-        templateName: 'Audyt Jakości ISO 9001 & SLA — Security Check',
-        title: 'AUDYT JAKOŚCI — SECURITY CHECK',
+        templateName: 'Audyt Jakości — Kontrola Bezpieczeństwa & Fast Track',
+        title: 'AUDYT JAKOŚCI — KONTROLA BEZPIECZEŃSTWA',
         date: shiftDateISO(0),
         time: '13:30',
         endTime: '14:45',
-        location: 'Security Check • Linia 2 (Fast Track)',
+        location: 'Kontrola Bezpieczeństwa • Linia 2 / Fast Track',
         auditor: 'J. Kowalski (Audytor Wiodący)',
         recurrence: 'daily',
         seriesId: 'SER-GDN-SEC',
@@ -1307,31 +1304,31 @@
       },
       {
         id: 'SCH-202',
-        zoneId: 'gates',
+        zoneId: 'schengen',
         deptId: 'ops',
         templateId: 'tpl-gate-boarding',
-        templateName: 'Audyt Bramki Odlotów (Gates A1–A12 / Non-Schengen)',
-        title: 'AUDYT OPERACYJNY — GATES A1–A12',
+        templateName: 'Audyt Bramek Odlotów — Strefa Schengen (G11–G24)',
+        title: 'AUDYT OPERACYJNY — BRAMKI SCHENGEN G11–G24',
         date: shiftDateISO(1),
         time: '08:15',
         endTime: '09:30',
-        location: 'Gate A4–A6 (Pirs Non-Schengen)',
+        location: 'Pirs Schengen • Bramki G15–G16',
         auditor: 'P. Zielińska (AVSEC Quality Lead)',
         recurrence: 'daily',
-        seriesId: 'SER-GDN-GATE',
+        seriesId: 'SER-GDN-SCH',
         status: 'planned'
       },
       {
         id: 'SCH-203',
-        zoneId: 'bhs',
+        zoneId: 'arrivals_bhs',
         deptId: 'bhp',
         templateId: 'tpl-gdn-bhp',
-        templateName: 'Audyt BHP / EHS & Ppoż. — Sortownia BHS',
-        title: 'AUDYT BHP/EHS — SORTOWNIA BHS',
+        templateName: 'Audyt BHP / EHS — Hala Przylotów & Sortownia BHS',
+        title: 'AUDYT BHP/EHS — PRZYLOTY & BHS',
         date: shiftDateISO(1),
         time: '11:00',
         endTime: '12:30',
-        location: 'Sortownia BHS • Wyjście EW-3 i Sektor B',
+        location: 'Hala Przylotów & Sortownia BHS • Wyjście EW-3',
         auditor: 'J. Kowalski (Audytor Wiodący)',
         recurrence: 'weekly',
         seriesId: 'SER-GDN-BHS',
@@ -1339,50 +1336,50 @@
       },
       {
         id: 'SCH-204',
-        zoneId: 'landside',
+        zoneId: 'departures',
         deptId: 'quality',
         templateId: 'tpl-gdn-landside',
-        templateName: 'Audyt Jakości & PRM — Terminal Landside',
-        title: 'AUDYT JAKOŚCI — TERMINAL LANDSIDE',
+        templateName: 'Audyt Jakości — Hala Odlotów & Check-in',
+        title: 'AUDYT JAKOŚCI — HALA ODLOTÓW & CHECK-IN',
         date: shiftDateISO(2),
         time: '10:00',
         endTime: '11:15',
-        location: 'Hala Główna T2 • Check-in & Punkt PRM',
+        location: 'Hala Odlotów T2 • Check-in 1–28 & Punkt PRM',
         auditor: 'A. Nowak (Lean & Safety Manager)',
         recurrence: 'weekly',
-        seriesId: 'SER-GDN-LAND',
+        seriesId: 'SER-GDN-DEP',
         status: 'planned'
       },
       {
         id: 'SCH-205',
-        zoneId: 'bhs',
-        deptId: 'lean',
-        templateId: 'tpl-gdn-bhs',
-        templateName: 'Audyt Lean 5S — Sortownia Bagażowa (BHS)',
-        title: 'AUDYT LEAN 5S — SORTOWNIA BHS',
-        date: shiftDateISO(3),
+        zoneId: 'nonschengen',
+        deptId: 'security_dept',
+        templateId: 'tpl-gdn-nonschengen',
+        templateName: 'Audyt Security — Kontrola Graniczna & Non-Schengen',
+        title: 'AUDYT SECURITY — NON-SCHENGEN G25–G32',
+        date: shiftDateISO(2),
         time: '14:00',
         endTime: '15:30',
-        location: 'Sortownia BHS • Karuzela 2 i Strefa Wózków',
-        auditor: 'T. Lewandowski (5S & MRO Quality)',
+        location: 'Kontrola Graniczna • Bramki G25–G32 & Bus Gates',
+        auditor: 'M. Kowalczyk (Security SOL)',
         recurrence: 'weekly',
-        seriesId: 'SER-GDN-BHS5S',
+        seriesId: 'SER-GDN-NSCH',
         status: 'planned'
       },
       {
         id: 'SCH-206',
-        zoneId: 'security',
-        deptId: 'ops',
-        templateId: 'tpl-gdn-security',
-        templateName: 'Audyt Operacyjny & AVSEC — Security Check',
-        title: 'AUDYT OPERACYJNY — SECURITY CHECK',
-        date: shiftDateISO(4),
+        zoneId: 'pkm',
+        deptId: 'maintenance',
+        templateId: 'tpl-gdn-pkm',
+        templateName: 'Audyt Techniczny — Stacja PKM & Komunikacja',
+        title: 'AUDYT UR — STACJA PKM & KŁADKA T2',
+        date: shiftDateISO(3),
         time: '09:30',
         endTime: '11:00',
-        location: 'Security Check • Linie 1–4 i Kolejki PAX',
-        auditor: 'P. Zielińska (AVSEC Quality Lead)',
+        location: 'Stacja PKM • Kładka T2 & Stanowiska Bus/Taxi',
+        auditor: 'inż. D. Wójcik (Utrzymanie Ruchu)',
         recurrence: 'weekly',
-        seriesId: 'SER-GDN-SECOPS',
+        seriesId: 'SER-GDN-PKM',
         status: 'planned'
       }
     ];
@@ -1543,17 +1540,17 @@
       },
       {
         id: 'CAPA-GDN-101',
-        zoneId: 'gates',
+        zoneId: 'nonschengen',
         deptId: 'lean',
         weightPct: 14,
         category: 'S2 — Seiton',
         priority: 'high',
-        title: 'Brak oznaczeń postojowych słupków Priority przy bramce odlotów Gate A4 (zweryfikowane)',
-        remediation: 'Dostarczyć 6 nowych słupków z taśmą Priority oraz wyznaczyć pole postojowe naklejkami.',
+        title: 'Brak oznaczeń postojowych słupków Priority przy bramce G27 Non-Schengen (zweryfikowane)',
+        remediation: 'Dostarczono 6 nowych słupków z taśmą Priority oraz wyznaczono pole postojowe naklejkami.',
         owner: 'M. Szymańska — Kierownik Obsługi Pasażerskiej T2',
-        location: 'Gate A4 • Non-Schengen',
+        location: 'Non-Schengen • Bramka G27',
         dueDate: shiftDateISO(1),
-        auditRef: 'GDN-AUD-2026-0919',
+        auditRef: 'GDN-AUD-2026-0916',
         status: 'verified',
         verifiedAt: shiftDateTimeISO(0, 10, 5),
         beforePhoto: photoGateTapeBefore,
@@ -1561,15 +1558,15 @@
       },
       {
         id: 'CAPA-GDN-112',
-        zoneId: 'gates',
+        zoneId: 'schengen',
         deptId: 'lean',
         weightPct: 16,
         category: 'S1 — Seiri',
         priority: 'medium',
-        title: 'Nieaktualne naklejki przewoźników i brak cieniowanego miejsca na skanery przy Gate A5',
-        remediation: 'Usunąć stare oznaczenia linii i nakleić wydzielone pola na 2 skanery boardingowe.',
+        title: 'Nieaktualne naklejki przewoźników i brak cieniowanego miejsca na skanery przy bramce G15',
+        remediation: 'Usunąć stare oznaczenia linii i nakleić wydzielone pola na 2 skanery boardingowe w pirsie Schengen.',
         owner: 'M. Szymańska — Kierownik Obsługi Pasażerskiej T2',
-        location: 'Gate A5 • Pirs Schengen',
+        location: 'Bramki Schengen • G15',
         dueDate: shiftDateISO(3),
         auditRef: 'GDN-AUD-2026-0919',
         status: 'open',
@@ -1578,32 +1575,32 @@
       },
       {
         id: 'CAPA-GDN-113',
-        zoneId: 'gates',
+        zoneId: 'nonschengen',
         deptId: 'quality',
-        weightPct: 11,
+        weightPct: 12,
         category: 'FIDS & Informacja',
         priority: 'medium',
-        title: 'Słaby kontrast kierunkowskazu „Non-Schengen / Kontrola Paszportowa” przed Gate A8',
+        title: 'Słaby kontrast kierunkowskazu „Non-Schengen / Kontrola Paszportowa & Bus Gates” przed G25',
         remediation: 'Wymienić panel kierunkowy na wersję o podwyższonym kontraście z podświetleniem LED.',
         owner: 'M. Szymańska — Kierownik Obsługi Pasażerskiej T2',
-        location: 'Gates A8–A12 • Pirs Non-Schengen',
+        location: 'Kontrola Graniczna • Bramki G25–G32',
         dueDate: shiftDateISO(5),
-        auditRef: 'GDN-AUD-2026-0919',
+        auditRef: 'GDN-AUD-2026-0916',
         status: 'open',
         beforePhoto: '',
         afterPhoto: ''
       },
       {
         id: 'CAPA-GDN-114',
-        zoneId: 'gates',
+        zoneId: 'schengen',
         deptId: 'bhp',
         weightPct: 6,
         category: 'BHP / EHS',
         priority: 'medium',
-        title: 'Taśma antypoślizgowa na progu wejściowym rękawa PBB stanowiska Gate A3 (zweryfikowane)',
+        title: 'Taśma antypoślizgowa na progu wejściowym rękawa PBB stanowiska G14 (zweryfikowane)',
         remediation: 'Naklejono nowy pas taśmy kontrastowej żółto-czarnej na progu PBB zgodnie ze standardem BHP.',
         owner: 'M. Szymańska — Kierownik Obsługi Pasażerskiej T2',
-        location: 'Gate A3 • Rękaw PBB',
+        location: 'Bramki Schengen • Rękaw G14',
         dueDate: shiftDateISO(2),
         auditRef: 'GDN-AUD-2026-0919',
         status: 'verified',
@@ -1613,24 +1610,24 @@
       },
       {
         id: 'CAPA-GDN-115',
-        zoneId: 'gates',
+        zoneId: 'nonschengen',
         deptId: 'ops',
         weightPct: 9,
         category: 'Operacje Boarding',
         priority: 'medium',
-        title: 'Opóźnione otwarcie drugiej bramki dla strefy Priority przy rejsach powyżej 180 PAX',
-        remediation: 'Uruchamiać drugi czytnik 25 min przed STD zgodnie z procedurą T2-OPS.',
+        title: 'Opóźnione otwarcie drugiej bramki dla strefy Priority przy rejsach Non-Schengen > 180 PAX',
+        remediation: 'Uruchamiać drugi czytnik 25 min przed STD zgodnie z procedurą T2-OPS i otwierać równoległe Bus Gates.',
         owner: 'M. Szymańska — Kierownik Obsługi Pasażerskiej T2',
-        location: 'Gate A4 • Stanowisko Priority',
+        location: 'Non-Schengen • G27 / Bus Gates',
         dueDate: shiftDateISO(3),
-        auditRef: 'GDN-AUD-2026-0919',
+        auditRef: 'GDN-AUD-2026-0916',
         status: 'open',
         beforePhoto: '',
         afterPhoto: ''
       },
       {
         id: 'CAPA-GDN-104',
-        zoneId: 'bhs',
+        zoneId: 'arrivals_bhs',
         deptId: 'bhp',
         weightPct: 24,
         category: 'BHP',
@@ -1638,7 +1635,7 @@
         title: 'Zablokowane wyjście ewakuacyjne EW-3 paletami ULD i zastawiony przycisk E-STOP w BHS',
         remediation: 'Usunąć palety ze światła drzwi EW-3, odblokować E-STOP, namalować strefę wyłączoną oraz przeszkolić zmianę B.',
         owner: 'T. Zieliński — Kierownik Sortowni Bagażu BHS',
-        location: 'Sortownia BHS • Wyjście EW-3',
+        location: 'Przyloty & BHS • Wyjście EW-3',
         dueDate: shiftDateISO(0),
         auditRef: 'GDN-AUD-2026-0918',
         status: 'open',
@@ -1647,7 +1644,7 @@
       },
       {
         id: 'CAPA-GDN-102',
-        zoneId: 'bhs',
+        zoneId: 'arrivals_bhs',
         deptId: 'lean',
         weightPct: 18,
         category: 'S3 — Seiso',
@@ -1655,7 +1652,7 @@
         title: 'Zalegające folie i zerwane przywieszki pod fotokomórką karuzeli 2 + wytarte linie ciągów',
         remediation: 'Wprowadzić 5-minutowy obchód 5S po fali porannej, ustawić kosz i odnowić linie żółte na posadzce.',
         owner: 'T. Zieliński — Kierownik Sortowni Bagażu BHS',
-        location: 'Sortownia BHS • Karuzela 2',
+        location: 'Przyloty & BHS • Karuzela 2',
         dueDate: shiftDateISO(3),
         auditRef: 'GDN-AUD-2026-0918',
         status: 'open',
@@ -1664,15 +1661,15 @@
       },
       {
         id: 'CAPA-GDN-116',
-        zoneId: 'bhs',
+        zoneId: 'arrivals_bhs',
         deptId: 'quality',
         weightPct: 12,
         category: 'Jakość SLA Bagaż',
         priority: 'medium',
-        title: 'Brak aktualnego logu z testu czytników kodów kreskowych ATR na karuzeli 1',
-        remediation: 'Uzupełnić rejestr kalibracji ATR z bieżącej zmiany i przypiąć na tablicy jakości.',
+        title: 'Brak aktualnego logu z testu czytników kodów kreskowych ATR przy karuzeli przylotów nr 1',
+        remediation: 'Uzupełnić rejestr kalibracji ATR z bieżącej zmiany i przypiąć w biurze Lost & Found / BHS.',
         owner: 'T. Zieliński — Kierownik Sortowni Bagażu BHS',
-        location: 'Sortownia BHS • Karuzela 1',
+        location: 'Przyloty & BHS • Karuzela 1',
         dueDate: shiftDateISO(4),
         auditRef: 'GDN-AUD-2026-0918',
         status: 'open',
@@ -1681,15 +1678,15 @@
       },
       {
         id: 'CAPA-GDN-117',
-        zoneId: 'bhs',
+        zoneId: 'arrivals_bhs',
         deptId: 'ops',
         weightPct: 15,
         category: 'Logistyka BHS',
         priority: 'high',
-        title: 'Brak wydzielonych wolnych wózków bagażowych przy zejściu z pasa transferowego w sektorze B',
+        title: 'Brak wydzielonych wolnych wózków bagażowych przy wyjściu z hali przylotów (Lost & Found)',
         remediation: 'Wyznaczyć stały bufor min. 4 pustych wózków przed każdą falą przylotów.',
         owner: 'T. Zieliński — Kierownik Sortowni Bagażu BHS',
-        location: 'Sortownia BHS • Sektor B',
+        location: 'Hala Przylotów • Sektor B',
         dueDate: shiftDateISO(2),
         auditRef: 'GDN-AUD-2026-0918',
         status: 'open',
@@ -1698,7 +1695,7 @@
       },
       {
         id: 'CAPA-GDN-118',
-        zoneId: 'landside',
+        zoneId: 'departures',
         deptId: 'quality',
         weightPct: 13,
         category: 'Dostępność PRM',
@@ -1706,7 +1703,7 @@
         title: 'Brak dodatkowego piktogramu kierunkowego do punktu asysty PRM przy wejściu głównym T2',
         remediation: 'Zamontować podwieszany piktogram PRM nad wyspą check-in nr 1.',
         owner: 'A. Wiśniewska — Kierownik Terminalu Pasażerskiego T2',
-        location: 'Terminal Landside • Wejście główne T2',
+        location: 'Hala Odlotów & Check-in • Wejście główne T2',
         dueDate: shiftDateISO(5),
         auditRef: 'GDN-AUD-2026-0917',
         status: 'open',
@@ -1715,15 +1712,15 @@
       },
       {
         id: 'CAPA-GDN-119',
-        zoneId: 'landside',
+        zoneId: 'departures',
         deptId: 'lean',
         weightPct: 8,
         category: 'S3 — Seiso',
         priority: 'medium',
-        title: 'Przepełnione zatoki zwrotu wózków bagażowych przy strefie przylotów Landside',
-        remediation: 'Zwiększyć rotację zbiórki wózków do 1× na 20 minut w godzinach szczytu.',
+        title: 'Przepełnione zatoki zwrotu wózków bagażowych przy strefie Check-in 1–10',
+        remediation: 'Zwiększyć rotację zbiórki wózków do 1× na 20 minut w godzinach szczytu odlotowego.',
         owner: 'A. Wiśniewska — Kierownik Terminalu Pasażerskiego T2',
-        location: 'Terminal Landside • Hala Przylotów',
+        location: 'Hala Odlotów • Check-in 1–10',
         dueDate: shiftDateISO(4),
         auditRef: 'GDN-AUD-2026-0917',
         status: 'open',
@@ -1740,7 +1737,7 @@
         title: 'Nieskalibrowany zegar synchronizacji na stanowisku kontroli bagażu kabinowego nr 3',
         remediation: 'Zsynchronizować terminal EDS z czasem lotniczym UTC i potwierdzić w protokole SOL.',
         owner: 'M. Kowalczyk — Kierownik Kontroli Bezpieczeństwa SOL',
-        location: 'Security Check • Linia 3',
+        location: 'Kontrola Bezpieczeństwa • Linia 3',
         dueDate: shiftDateISO(2),
         auditRef: 'GDN-AUD-2026-0920',
         status: 'open',
@@ -1749,15 +1746,15 @@
       },
       {
         id: 'CAPA-GDN-121',
-        zoneId: 'bhs',
+        zoneId: 'arrivals_bhs',
         deptId: 'bhs_dept',
         weightPct: 11,
         category: 'Obsługa BHS',
         priority: 'high',
-        title: 'Brak etykiet kierunkowych na wózkach bagażowych przy karuzeli transferowej nr 1',
+        title: 'Brak etykiet kierunkowych na wózkach bagażowych przy karuzeli odbiorczej nr 1',
         remediation: 'Uzupełnić kosze z czytelnymi etykietami relacyjnymi i oznaczyć strefę odstawczą.',
         owner: 'T. Zieliński — Kierownik Sortowni Bagażu BHS',
-        location: 'Sortownia BHS • Karuzela 1',
+        location: 'Hala Przylotów & BHS • Karuzela 1',
         dueDate: shiftDateISO(3),
         auditRef: 'GDN-AUD-2026-0918',
         status: 'open',
@@ -1766,15 +1763,15 @@
       },
       {
         id: 'CAPA-GDN-122',
-        zoneId: 'bhs',
+        zoneId: 'arrivals_bhs',
         deptId: 'maintenance',
         weightPct: 10,
         category: 'Utrzymanie Ruchu',
         priority: 'medium',
-        title: 'Zwiększony hałas łożyska na zakręcie przenośnika taśmowego B-04',
+        title: 'Zwiększony hałas łożyska na zakręcie przenośnika taśmowego B-04 w sortowni BHS',
         remediation: 'Zaplanować smarowanie i wymianę rolki prowadzącej w przerwie nocnej.',
         owner: 'T. Zieliński — Kierownik Sortowni Bagażu BHS',
-        location: 'Sortownia BHS • Przenośnik B-04',
+        location: 'Przyloty & BHS • Przenośnik B-04',
         dueDate: shiftDateISO(4),
         auditRef: 'GDN-AUD-2026-0918',
         status: 'open',
@@ -1783,68 +1780,34 @@
       },
       {
         id: 'CAPA-GDN-123',
-        zoneId: 'ramp',
-        deptId: 'bhp',
-        weightPct: 12,
-        category: 'FOD & BHP',
-        priority: 'high',
-        title: 'Luźna opaska kablowa i brak zapiętej pokrywy pojemnika FOD na stanowisku PPS-22',
-        remediation: 'Oczyścić stanowisko podczas FOD Walk i wymienić zatrzask pojemnika przy PPS-22.',
-        owner: 'R. Dąbrowski — Kierownik Obsługi Płyty (Ramp Manager)',
-        location: 'Płyta PPS • Stanowisko 22',
-        dueDate: shiftDateISO(1),
-        auditRef: 'GDN-AUD-2026-0914',
+        zoneId: 'pkm',
+        deptId: 'maintenance',
+        weightPct: 11,
+        category: 'Utrzymanie Ruchu',
+        priority: 'medium',
+        title: 'Słabsze oświetlenie LED w zachodniej sekcji przeszklonej kładki PKM',
+        remediation: 'Wymienić 2 oprawy LED nad przejściem między peronem PKM a Halą Odlotów T2.',
+        owner: 'Ł. Kamiński — Kierownik Strefy Forecourt & Komunikacji GDN',
+        location: 'Stacja PKM • Kładka nad podjazdem T2',
+        dueDate: shiftDateISO(3),
+        auditRef: 'GDN-AUD-2026-0921',
         status: 'open',
         beforePhoto: '',
         afterPhoto: ''
       },
       {
         id: 'CAPA-GDN-124',
-        zoneId: 'cabin',
-        deptId: 'quality',
-        weightPct: 7,
-        category: 'Jakość Kabiny',
-        priority: 'medium',
-        title: 'Brak pełnego zestawu kart bezpieczeństwa w rzędzie 14 podczas kontroli Turnaround',
-        remediation: 'Uzupełnić karty bezpieczeństwa oraz potwierdzić na checkliście Cabin Service.',
-        owner: 'J. Mazur — Kierownik Sekcji Cabin Service',
-        location: 'Kabina Samolotu • Stand 18',
-        dueDate: shiftDateISO(2),
-        auditRef: 'GDN-AUD-2026-0913',
-        status: 'open',
-        beforePhoto: '',
-        afterPhoto: ''
-      },
-      {
-        id: 'CAPA-GDN-125',
-        zoneId: 'hangar',
-        deptId: 'maintenance',
-        weightPct: 8,
-        category: 'Utrzymanie Ruchu',
-        priority: 'medium',
-        title: 'Zbliżający się termin rekalibracji klucza dynamometrycznego T-19 w doku MRO',
-        remediation: 'Przekazać klucz T-19 do laboratorium wzorcującego i wydać klucz zastępczy.',
-        owner: 'inż. D. Wójcik — Kierownik Obsługi Technicznej MRO',
-        location: 'Hangar MRO • Tablica cieni nr 2',
-        dueDate: shiftDateISO(5),
-        auditRef: 'GDN-AUD-2026-0910',
-        status: 'open',
-        beforePhoto: '',
-        afterPhoto: ''
-      },
-      {
-        id: 'CAPA-GDN-126',
-        zoneId: 'cargo',
+        zoneId: 'pkm',
         deptId: 'bhp',
-        weightPct: 11,
-        category: 'BHP / DGR',
-        priority: 'high',
-        title: 'Brak lustra panoramicznego przy wyjeździe wózka widłowego z doku Cargo nr 2',
-        remediation: 'Zamontować lustro sferyczne 80 cm na słupie przy wyjeździe z doku 2.',
-        owner: 'P. Kaczmarek — Kierownik Terminalu Cargo GDN',
-        location: 'Terminal Cargo • Dok 2',
-        dueDate: shiftDateISO(3),
-        auditRef: 'GDN-AUD-2026-0909',
+        weightPct: 8,
+        category: 'BHP / EHS',
+        priority: 'medium',
+        title: 'Uzupełnić taśmę antypoślizgową na pierwszym stopniu zejścia z przystanku autobusowego',
+        remediation: 'Nakleić kontrastową taśmę ostrzegawczą przy stanowisku ZTM nr 2 obok stacji PKM.',
+        owner: 'Ł. Kamiński — Kierownik Strefy Forecourt & Komunikacji GDN',
+        location: 'Stacja PKM & Bus • Peron ZTM',
+        dueDate: shiftDateISO(4),
+        auditRef: 'GDN-AUD-2026-0921',
         status: 'open',
         beforePhoto: '',
         afterPhoto: ''
@@ -1854,7 +1817,7 @@
     const mapPins = [
       {
         id: 'PIN-1',
-        zoneId: 'bhs',
+        zoneId: 'arrivals_bhs',
         xPct: 74,
         yPct: 72,
         title: 'Zablokowane wyjście EW-3 paletami ULD',
@@ -1874,10 +1837,10 @@
       },
       {
         id: 'PIN-3',
-        zoneId: 'gates',
+        zoneId: 'nonschengen',
         xPct: 68,
         yPct: 24,
-        title: 'Gate A4: Uzupełnione słupki Priority (Zweryfikowano)',
+        title: 'Gate G27: Uzupełnione słupki Priority (Zweryfikowano)',
         priority: 'high',
         capaId: 'CAPA-GDN-101',
         status: 'verified'
@@ -1909,8 +1872,8 @@
       {
         id: 'KZN-102',
         deptId: 'lean',
-        zoneId: 'gates',
-        title: 'Naklejki cieniowane pod 2 skanery i kosz na okładki kart boardingowych przy Gate A4',
+        zoneId: 'schengen',
+        title: 'Naklejki cieniowane pod 2 skanery i kosz na okładki kart boardingowych przy G15',
         description: 'Stałe miejsce odkładcze na ladzie skraca czas przygotowania stanowiska przed boardingiem o ok. 3 minuty.',
         author: 'Tomasz Lewandowski (Lean & Ciągłe Doskonalenie)',
         status: 'implemented',
@@ -1920,7 +1883,7 @@
       {
         id: 'KZN-103',
         deptId: 'quality',
-        zoneId: 'landside',
+        zoneId: 'departures',
         title: 'Wyższy kontrast piktogramu punktu asysty PRM przy wejściu głównym T2',
         description: 'Dodatkowy kaseton naprowadzający od strony parkingu Kiss & Fly ułatwi szybkie odnalezienie punktu PRM.',
         author: 'Karolina Wiśniewska (Jakość i ISO)',
@@ -1931,7 +1894,7 @@
       {
         id: 'KZN-104',
         deptId: 'bhp',
-        zoneId: 'bhs',
+        zoneId: 'arrivals_bhs',
         title: 'Żółto-czarne pasy buforowe na posadzce wokół przycisków E-STOP w BHS',
         description: 'Wyraźne strefy bez składowania zagwarantują 100% widoczności i dostępu do wyłącznika awaryjnego.',
         author: 'Jan Kowalski (BHP / EHS)',
@@ -1942,7 +1905,7 @@
       {
         id: 'KZN-105',
         deptId: 'ops',
-        zoneId: 'gates',
+        zoneId: 'nonschengen',
         title: 'Automatyczne otwieranie drugiej linii Priority przy >160 PAX w systemie FIDS',
         description: 'Szybsza decyzja agenta na bramce zmniejszy zagęszczenie kolejki w pirsie Non-Schengen.',
         author: 'M. Szymańska (Operacje Terminalowe)',
@@ -1964,7 +1927,7 @@
       {
         id: 'KZN-107',
         deptId: 'bhs_dept',
-        zoneId: 'bhs',
+        zoneId: 'arrivals_bhs',
         title: 'Kolorowe etykiety magnetyczne na wózkach bagażowych w Sektorze B',
         description: 'Ułatwiają natychmiastową identyfikację wolnego i przypisanego wózka bez podchodzenia z daleka.',
         author: 'Tomasz Zieliński (Obsługa Bagażowa BHS)',
@@ -1975,9 +1938,9 @@
       {
         id: 'KZN-108',
         deptId: 'maintenance',
-        zoneId: 'hangar',
-        title: 'Kod QR z datą następnej kalibracji na każdym kluczu dynamometrycznym MRO',
-        description: 'Skan telefonem w 1 sekundę potwierdza ważność wzorcowania podczas audytu Part-145.',
+        zoneId: 'pkm',
+        title: 'Czujniki zmierzchowe z automatycznym doświetleniem kładki PKM T2',
+        description: 'Zapewniają stały komfort i bezpieczeństwo przejścia między peronem PKM a Terminalu T2 o zmierzchu.',
         author: 'inż. Dariusz Wójcik (Utrzymanie Ruchu)',
         status: 'implemented',
         votes: 21,

@@ -622,10 +622,10 @@
 
   // =========================================================================
   // 4. INTERACTIVE 3D ARCHITECTURAL AIRPORT MAP VIEW ("MAPA OBIEKTU GDN")
+  //    Connected 1:1 to Single Source of Truth (7 Canonical GDN Terminal T2 Zones)
   // =========================================================================
-  let selectedMapZoneId = null;
-  let selectedMapAreaKey = 'p0_security';
-  let mapLevel = 'level0'; // 'level0' | 'level1' | 'both'
+  let selectedMapZoneId = 'security';
+  let mapLevel = 'all'; // 'all' | 'level0' | 'level1'
   let mapZoneFilter = 'all'; // 'all' | 'issues' | 'clean'
   let mapPanelTab = 'open'; // 'open' | 'verified' | 'all'
   let mapAddIssueOpen = false;
@@ -644,52 +644,60 @@
 
   function renderTerminalMapView(container, ctx) {
     destroyMap3D();
-    const { state, getZone, saveState, showToast, createSimulatedEvidencePhoto, compressImageFile, navigate, openAuditStudio, computeZoneStats } = ctx;
+    const {
+      state,
+      getZone,
+      saveState,
+      showToast,
+      createSimulatedEvidencePhoto,
+      compressImageFile,
+      navigate,
+      openAuditStudio,
+      computeZoneDeptAnalytics,
+      renderSidebar
+    } = ctx;
     const rec = analyzeRecidivism(state.audits, state.capa);
     const flyData = window.FlyAuData || {};
     const deptPalette = flyData.DEPARTMENTS_PALETTE || [];
     const inferDept = flyData.inferDeptIdFromAuditOrCapa;
-    const areas3D = window.FlyAuTerminal3D ? window.FlyAuTerminal3D.AREAS_3D : [];
 
     const getDeptMetaForCapa = (capaItem) => {
       const dId = inferDept ? inferDept(capaItem) : 'ops';
       return deptPalette.find((d) => d.id === dId) || { id: 'ops', shortName: capaItem.category || 'OPS', color: '#3B82F6', softBg: '#EFF6FF', softBorder: '#BFDBFE', textColor: '#1D4ED8' };
     };
 
-    const getZoneMapStatus = (zoneId) => {
+    const getLiveAnalyticsByZone = () => {
+      const res = computeZoneDeptAnalytics ? computeZoneDeptAnalytics() : { zoneAnalytics: [] };
+      const byZone = new Map();
+      (res.zoneAnalytics || []).forEach((za) => byZone.set(za.zone.id, za));
+      return byZone;
+    };
+
+    const getZoneMapStatus = (zoneId, analyticsMap = getLiveAnalyticsByZone()) => {
+      const za = analyticsMap.get(zoneId);
       const zoneCapas = state.capa.filter((c) => c.zoneId === zoneId);
       const openList = zoneCapas.filter((c) => c.status === 'open');
       const verifiedList = zoneCapas.filter((c) => c.status === 'verified' || c.status === 'closed');
       const openCnt = openList.length;
       const verifiedCnt = verifiedList.length;
       const criticalCnt = openList.filter((c) => c.priority === 'critical').length;
-      const zStats = computeZoneStats ? computeZoneStats(zoneId) : null;
-      const zAudits = state.audits.filter((a) => a.zoneId === zoneId);
-      const score = zStats
-        ? zStats.avgScore
-        : zAudits.length
-        ? Math.round(zAudits.reduce((s, a) => s + Number(a.score || 0), 0) / zAudits.length)
-        : 100;
-      return { openCnt, verifiedCnt, criticalCnt, score, openList, verifiedList, allList: zoneCapas };
+      const score = za ? za.overallScore : 100;
+      const segments = za ? za.segments : [];
+      return { openCnt, verifiedCnt, criticalCnt, score, segments, openList, verifiedList, allList: zoneCapas };
     };
 
     const buildStatusesByZoneMap = () => {
+      const analyticsMap = getLiveAnalyticsByZone();
       const out = {};
       state.zones.forEach((z) => {
-        out[z.id] = getZoneMapStatus(z.id);
+        out[z.id] = getZoneMapStatus(z.id, analyticsMap);
       });
       return out;
     };
 
     if (!selectedMapZoneId || !state.zones.some((z) => z.id === selectedMapZoneId)) {
       const firstOpenZone = state.zones.find((z) => state.capa.some((c) => c.zoneId === z.id && c.status === 'open'));
-      selectedMapZoneId = firstOpenZone ? firstOpenZone.id : (state.zones[0]?.id || 'security');
-    }
-
-    const activeAreaObj = areas3D.find((a) => a.key === selectedMapAreaKey);
-    if (!activeAreaObj) {
-      const matchingArea = areas3D.find((a) => a.zoneId === selectedMapZoneId);
-      selectedMapAreaKey = matchingArea ? matchingArea.key : (areas3D[0]?.key || 'p0_security');
+      selectedMapZoneId = firstOpenZone ? firstOpenZone.id : (state.zones[0]?.id || 'kissfly');
     }
 
     const totalOpenAll = state.capa.filter((c) => c.status === 'open').length;
@@ -698,19 +706,19 @@
 
     container.innerHTML = `
       <div class="animate-view space-y-5">
-        <!-- Header & Floor Switcher -->
+        <!-- Header & Level Focus Switcher -->
         <section class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
           <div>
-            <span class="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#3B82F6]">INTERAKTYWNA MAKIETA 3D • PORT LOTNICZY GDAŃSK (GDN)</span>
+            <span class="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#3B82F6]">INTERAKTYWNA MAKIETA 3D • TERMINAL T2 GDN (${state.zones.length} STREF)</span>
             <h1 class="text-2xl sm:text-3xl font-bold text-[#0F172A] mt-0.5">Mapa Obiektu 3D i Niezgodności Stref</h1>
-            <p class="text-sm text-[#64748B] mt-1">Obracaj makietę 360°, przybliżaj i kliknij dowolną strefę na Poziomie 0 lub Poziomie 1, aby podejrzeć jej niezgodności.</p>
+            <p class="text-sm text-[#64748B] mt-1">Obracaj makietę 360°, przybliżaj i kliknij jedną z 7 stref Terminalu T2 — wyniki % działów i lista zadań są zsynchronizowane z całym systemem.</p>
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
             <div class="aero-tab-track">
+              <button type="button" data-map-level="all" class="aero-tab px-3 py-1.5 text-xs ${mapLevel === 'all' ? 'active' : ''}">Cały Terminal (${state.zones.length})</button>
               <button type="button" data-map-level="level0" class="aero-tab px-3 py-1.5 text-xs ${mapLevel === 'level0' ? 'active' : ''}">Poziom 0 — Hala Główna</button>
               <button type="button" data-map-level="level1" class="aero-tab px-3 py-1.5 text-xs ${mapLevel === 'level1' ? 'active' : ''}">Poziom 1 — Pirs Odlotów</button>
-              <button type="button" data-map-level="both" class="aero-tab px-3 py-1.5 text-xs ${mapLevel === 'both' ? 'active' : ''}">Oba poziomy 3D</button>
             </div>
             <label class="btn-action-outline px-3 py-1.5 rounded-xl text-xs cursor-pointer">
               🗺 Wgraj własny rzut
@@ -730,8 +738,8 @@
           <section class="xl:col-span-7 exec-card p-4 sm:p-5 space-y-3.5">
             <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E2E8F0]">
               <div class="flex items-center gap-2">
-                <span class="font-bold text-xs text-[#0F172A]">Model 3D GDN</span>
-                <span class="font-mono text-[11px] px-2 py-0.5 rounded-full bg-[#EFF6FF] text-[#2563EB] font-semibold">${totalOpenAll} otwartych łącznie</span>
+                <span class="font-bold text-xs text-[#0F172A]">Model 3D GDN T2</span>
+                <span id="map-total-open-badge" class="font-mono text-[11px] px-2 py-0.5 rounded-full bg-[#EFF6FF] text-[#2563EB] font-semibold">${totalOpenAll} otwartych łącznie</span>
               </div>
 
               <div class="aero-tab-track">
@@ -777,9 +785,9 @@
               }
             </div>
 
-            <!-- Synchronized Quick Area Chips Below Map (ALL 9+ GDN Zones) -->
+            <!-- Synchronized Quick Area Chips Below Map (Exact 7 GDN Zones) -->
             <div class="pt-1">
-              <p class="text-[11px] font-semibold text-[#64748B] mb-2">Wszystkie obszary lotniska (${state.zones.length}) — kliknij, aby wycentrować kamerę 3D i zobaczyć niezgodności:</p>
+              <p class="text-[11px] font-semibold text-[#64748B] mb-2">Wszystkie strefy Terminalu T2 (${state.zones.length}) — kliknij, aby wycentrować kamerę 3D i zobaczyć niezgodności:</p>
               <div id="map-zone-chips" class="flex flex-wrap gap-1.5"></div>
             </div>
           </section>
@@ -792,10 +800,15 @@
 
     function renderZoneChips() {
       const chipsWrap = document.getElementById('map-zone-chips');
+      const totalBadge = document.getElementById('map-total-open-badge');
+      if (totalBadge) {
+        totalBadge.textContent = `${state.capa.filter((c) => c.status === 'open').length} otwartych łącznie`;
+      }
       if (!chipsWrap) return;
+      const analyticsMap = getLiveAnalyticsByZone();
       chipsWrap.innerHTML = state.zones
         .map((z) => {
-          const st = getZoneMapStatus(z.id);
+          const st = getZoneMapStatus(z.id, analyticsMap);
           const isSel = selectedMapZoneId === z.id;
           const dotColor = st.openCnt === 0 ? '#10B981' : st.criticalCnt > 0 || st.openCnt >= 3 ? '#EF4444' : '#F59E0B';
           return `
@@ -810,6 +823,7 @@
             >
               <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${dotColor};"></span>
               <span>${escapeHtml(z.shortName)}</span>
+              <span class="font-mono text-[10px] text-[#64748B]">${st.score}%</span>
               <span class="font-mono text-[10px] px-1.5 py-0.5 rounded-full ${
                 st.openCnt > 0 ? 'bg-[#FEE2E2] text-[#B91C1C]' : 'bg-[#ECFDF5] text-[#047857]'
               }">${st.openCnt}</span>
@@ -823,14 +837,7 @@
           const zId = btn.getAttribute('data-map-chip-zone');
           selectedMapZoneId = zId;
           mapAddIssueOpen = false;
-          // Find corresponding 3D area preferring current active level
-          const match =
-            areas3D.find((a) => a.zoneId === zId && (mapLevel === 'both' || a.level === mapLevel)) ||
-            areas3D.find((a) => a.zoneId === zId);
-          if (match) {
-            selectedMapAreaKey = match.key;
-            if (activeMap3D) activeMap3D.selectArea(match.key, true);
-          }
+          if (activeMap3D) activeMap3D.selectZone(zId, true);
           renderZoneChips();
           renderInspectorPanel();
         });
@@ -842,7 +849,6 @@
       if (!slot) return;
       const selectedZone = getZone(selectedMapZoneId);
       const selectedStatus = getZoneMapStatus(selectedMapZoneId);
-      const activeArea = areas3D.find((a) => a.key === selectedMapAreaKey && a.zoneId === selectedMapZoneId);
       const panelItems =
         mapPanelTab === 'open'
           ? selectedStatus.openList
@@ -863,22 +869,41 @@
                   <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded-full ${selectedStatus.score >= 90 ? 'status-ok' : 'status-warn'}">${selectedStatus.score}% zgodności</span>
                 </div>
                 <h2 class="text-base sm:text-lg font-bold text-[#0F172A] mt-1 leading-snug">${escapeHtml(selectedZone.name)}</h2>
-                ${
-                  activeArea
-                    ? `<p class="text-[11px] font-semibold text-[#2563EB] mt-0.5">Sekcja 3D: ${escapeHtml(activeArea.title)}</p>`
-                    : ''
-                }
                 <p class="text-[11px] text-[#64748B] truncate">${escapeHtml(selectedZone.defaultManager || '')}</p>
               </div>
             </div>
           </div>
 
+          <!-- Synchronized Live Department Scores for This Zone (Identical to Wskaźniki KPI & Obszary) -->
+          ${
+            selectedStatus.segments.length > 0
+              ? `
+                <div class="space-y-1.5">
+                  <span class="text-[10px] font-mono uppercase tracking-wider text-[#64748B] font-semibold">Zgodność działów w tej strefie (Single Source of Truth):</span>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${selectedStatus.segments
+                      .map(
+                        (seg) => `
+                          <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] font-semibold" style="background-color:${seg.softBg}; border-color:${seg.softBorder}; color:${seg.textColor};">
+                            <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${seg.color};"></span>
+                            <span>${escapeHtml(seg.shortName)}</span>
+                            <span class="font-mono font-bold">${seg.score}%${seg.score === 100 ? ' ✓' : ''}</span>
+                          </span>
+                        `
+                      )
+                      .join('')}
+                  </div>
+                </div>
+              `
+              : ''
+          }
+
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" id="map-start-zone-audit" class="btn-primary-flat px-3.5 py-2 rounded-xl text-xs">
-              ✈ Nowy audyt w obszarze
+              ✈ Nowy audyt w strefie
             </button>
             <button type="button" id="map-open-zone-hub" class="btn-action-outline px-3 py-2 rounded-xl text-xs">
-              Otwórz widok obszaru →
+              Otwórz widok strefy →
             </button>
             <button type="button" id="map-toggle-add-issue" class="btn-action-outline px-3 py-2 rounded-xl text-xs">
               ${mapAddIssueOpen ? '✕ Anuluj' : '+ Zgłoś niezgodność'}
@@ -890,18 +915,21 @@
               ? `
                 <form id="map-add-issue-form" class="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#DBEAFE] space-y-2.5">
                   <div class="text-xs font-bold text-[#0F172A]">Nowa niezgodność — ${escapeHtml(selectedZone.shortName)}</div>
-                  <input id="mi-title" type="text" required placeholder="Co wymaga poprawy? (np. Brak piktogramu EW, uszkodzona linia 5S)" class="w-full px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs" />
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <input id="mi-location" type="text" value="${escapeHtml(activeArea ? activeArea.shortLabel : selectedZone.shortName)}" placeholder="Dokładne miejsce" class="px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs" />
+                  <input id="mi-title" type="text" required placeholder="Co wymaga poprawy? (np. Brak piktogramu, zator kuwet, uszkodzona linia 5S)" class="w-full px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs" />
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input id="mi-location" type="text" value="${escapeHtml(selectedZone.shortName)}" placeholder="Dokładne miejsce" class="px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs" />
+                    <select id="mi-dept" class="px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs font-semibold">
+                      ${deptPalette.map((d) => `<option value="${d.id}">${escapeHtml(d.shortName)}</option>`).join('')}
+                    </select>
                     <select id="mi-prio" class="px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs font-semibold">
-                      <option value="critical">Priorytet: Krytyczny</option>
-                      <option value="high" selected>Priorytet: Pilny</option>
-                      <option value="normal">Priorytet: Standard</option>
+                      <option value="critical">Krytyczny (−16%)</option>
+                      <option value="high" selected>Pilny (−12%)</option>
+                      <option value="normal">Standard (−8%)</option>
                     </select>
                   </div>
                   <input id="mi-remediation" type="text" placeholder="Zalecenie naprawcze (Co poprawić i jak)" class="w-full px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs" />
                   <div class="flex justify-end gap-2">
-                    <button type="submit" class="btn-primary-flat px-4 py-1.5 rounded-lg text-xs">💾 Zapisz na mapie 3D</button>
+                    <button type="submit" class="btn-primary-flat px-4 py-1.5 rounded-lg text-xs">💾 Zapisz i przelicz KPI</button>
                   </div>
                 </form>
               `
@@ -914,7 +942,7 @@
             <button type="button" data-map-tab="all" class="aero-tab flex-1 py-1.5 text-xs ${mapPanelTab === 'all' ? 'active' : ''}">Wszystkie (${selectedStatus.allList.length})</button>
           </div>
 
-          <div class="space-y-3 max-h-[500px] overflow-y-auto pr-1">
+          <div class="space-y-3 max-h-[460px] overflow-y-auto pr-1">
             ${
               panelItems.length === 0
                 ? `
@@ -923,8 +951,8 @@
                     <p class="text-xs text-[#065F46]">
                       ${
                         mapPanelTab === 'open'
-                          ? `Obszar „${escapeHtml(selectedZone.shortName)}” nie ma aktualnie otwartych usterek — standard utrzymany.`
-                          : `Brak zapisów w zakładce „${mapPanelTab}” dla tego obszaru.`
+                          ? `Strefa „${escapeHtml(selectedZone.shortName)}” nie ma aktualnie otwartych usterek — standard utrzymany.`
+                          : `Brak zapisów w zakładce „${mapPanelTab}” dla tej strefy.`
                       }
                     </p>
                   </div>
@@ -1021,24 +1049,29 @@
         e.preventDefault();
         const title = (document.getElementById('mi-title')?.value || '').trim();
         const location = (document.getElementById('mi-location')?.value || '').trim() || selectedZone.shortName;
+        const deptId = document.getElementById('mi-dept')?.value || 'ops';
         const priority = document.getElementById('mi-prio')?.value || 'high';
-        const remediation = (document.getElementById('mi-remediation')?.value || '').trim() || `Usunąć niezgodność w obszarze ${selectedZone.shortName}.`;
+        const remediation = (document.getElementById('mi-remediation')?.value || '').trim() || `Usunąć niezgodność w strefie ${selectedZone.shortName}.`;
         if (!title) {
           showToast('Wpisz opis niezgodności.', 'error');
           return;
         }
+        const chosenDept = deptPalette.find((d) => d.id === deptId);
+        const weightPct = priority === 'critical' ? 16 : priority === 'high' ? 12 : 8;
         const nextId = `CAPA-GDN-${String(105 + state.capa.length).padStart(3, '0')}`;
         const curUser = window.FlyAuAuth ? window.FlyAuAuth.getCurrentUser() : null;
-        const beforePhoto = createSimulatedEvidencePhoto(title, location, 'OPS', 'before');
+        const beforePhoto = createSimulatedEvidencePhoto(title, location, chosenDept ? chosenDept.shortName : 'OPS', 'before');
         state.capa.unshift({
           id: nextId,
           zoneId: selectedMapZoneId,
-          category: 'OPS',
+          deptId,
+          weightPct,
+          category: chosenDept ? chosenDept.shortName : 'OPS',
           priority,
           title,
           remediation,
           owner: selectedZone.defaultManager || 'Kierownik Strefy',
-          department: curUser ? curUser.department : 'Operacje Terminalowe',
+          department: chosenDept ? chosenDept.name : (curUser ? curUser.department : 'Operacje Terminalowe'),
           createdBy: curUser ? curUser.fullName : 'Audytor Terenowy',
           location,
           dueDate: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10),
@@ -1050,10 +1083,11 @@
         mapAddIssueOpen = false;
         mapPanelTab = 'open';
         saveState();
+        if (renderSidebar) renderSidebar();
         if (activeMap3D) activeMap3D.updateStatuses(buildStatusesByZoneMap(), mapZoneFilter);
         renderZoneChips();
         renderInspectorPanel();
-        showToast(`Dodano niezgodność ${nextId} w obszarze ${selectedZone.shortName}.`);
+        showToast(`Dodano ${nextId} w strefie ${selectedZone.shortName} i przeliczono KPI w całym systemie.`);
       });
 
       slot.querySelectorAll('[data-map-go-proof]').forEach((btn) => {
@@ -1068,11 +1102,10 @@
         activeMap3D = window.FlyAuTerminal3D.createMaquette({
           viewportEl: vp,
           initialLevel: mapLevel,
-          initialSelectedKey: selectedMapAreaKey,
+          initialSelectedZoneId: selectedMapZoneId,
           getStatusForZone: buildStatusesByZoneMap,
-          onSelectArea(areaMeta) {
-            selectedMapAreaKey = areaMeta.key;
-            selectedMapZoneId = areaMeta.zoneId;
+          onSelectZone(zoneMeta) {
+            selectedMapZoneId = zoneMeta.zoneId;
             mapAddIssueOpen = false;
             renderZoneChips();
             renderInspectorPanel();
@@ -1082,7 +1115,7 @@
         vp.innerHTML = `
           <div class="h-full flex flex-col items-center justify-center p-8 text-center space-y-2">
             <div class="text-sm font-bold text-[#0F172A]">Silnik 3D oczekuje na połączenie z biblioteką Three.js</div>
-            <p class="text-xs text-[#64748B] max-w-md">W trybie bez sieci możesz swobodnie wybierać dowolny obszar z listy poniżej, aby przejrzeć wszystkie niezgodności.</p>
+            <p class="text-xs text-[#64748B] max-w-md">W trybie bez sieci możesz swobodnie wybierać dowolną z 7 stref poniżej, aby przejrzeć jej wyniki i niezgodności.</p>
           </div>
         `;
       }
@@ -1091,10 +1124,10 @@
     renderZoneChips();
     renderInspectorPanel();
 
-    // Level Switcher (updates 3D scene seamlessly)
+    // Level Switcher (updates 3D focus smoothly)
     container.querySelectorAll('[data-map-level]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        mapLevel = btn.getAttribute('data-map-level') || 'level0';
+        mapLevel = btn.getAttribute('data-map-level') || 'all';
         container.querySelectorAll('[data-map-level]').forEach((b) => {
           b.classList.toggle('active', b.getAttribute('data-map-level') === mapLevel);
         });
@@ -1133,7 +1166,7 @@
       state.customMapImage = '';
       saveState();
       renderTerminalMapView(container, ctx);
-      showToast('Przywrócono interaktywną makietę 3D Portu GDN.');
+      showToast('Przywrócono interaktywną makietę 3D Terminalu T2 GDN.');
     });
   }
 
@@ -1360,7 +1393,7 @@
               <div>
                 <span class="text-xs font-medium text-[#64748B]">Przeprowadzone audyty</span>
                 <div class="text-3xl font-bold text-[#0F172A] mt-1">${auditsSorted.length}</div>
-                <span class="status-info inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full mt-2">4 strefy kluczowe</span>
+                <span class="status-info inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full mt-2">${state.zones.length} stref Terminalu T2</span>
               </div>
               ${renderFlatDonutGauge(94, '#60A5FA', 60)}
             </div>

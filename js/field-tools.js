@@ -64,36 +64,41 @@
     const text = String(rawText || '').trim();
     const low = text.toLowerCase();
 
-    let zone = (zones && zones[0]) || { id: 'gates', shortName: 'Bramki A1–A12', defaultManager: 'M. Szymańska' };
+    let zone = (zones && zones[0]) || { id: 'kissfly', shortName: 'Strefa Kiss & Fly', defaultManager: 'Ł. Kamiński' };
     let location = 'Terminal T2 GDN';
     let category = 'OPS';
 
-    if (/security|kontrol|bramk.*bezp|fast track|rtg|kuwet/i.test(low)) {
+    if (/kiss|forecourt|podjazd|zatoczk/i.test(low)) {
+      zone = zones.find((z) => z.id === 'kissfly') || zone;
+      location = 'Strefa Kiss & Fly • Podjazd T2';
+      category = 'S2 — Seiton';
+    } else if (/pkm|kolej|pociąg|train|bus|taxi|kładk/i.test(low)) {
+      zone = zones.find((z) => z.id === 'pkm') || zone;
+      location = 'Stacja PKM & Komunikacja • Kładka T2';
+      category = 'OPS';
+    } else if (/check-?in|odlot|depart|landside|prm|wind|toalet/i.test(low)) {
+      zone = zones.find((z) => z.id === 'departures') || zone;
+      location = 'Hala Odlotów & Check-in 1–28';
+      category = /ewaku/i.test(low) ? 'BHP' : 'OPS';
+    } else if (/security|kontrol.*bezp|fast track|rtg|kuwet/i.test(low)) {
       zone = zones.find((z) => z.id === 'security') || zone;
       const lineMatch = text.match(/(?:linia|stanowisko)\s*([0-9a-zA-Z]+)/i);
-      location = lineMatch ? `Security Check • Linia ${lineMatch[1]}` : 'Security Check • Linia 2';
+      location = lineMatch ? `Kontrola Bezpieczeństwa • Linia ${lineMatch[1]}` : 'Kontrola Bezpieczeństwa • Linia 2';
       category = 'AVSEC';
-    } else if (/gate|bramk|a[0-9]{1,2}|boarding|non-schengen/i.test(low)) {
-      zone = zones.find((z) => z.id === 'gates') || zone;
-      const gateMatch = text.match(/(?:gate|bramka|bramce)\s*([a-zA-Z]?[0-9]{1,2})/i);
-      location = gateMatch ? `Gate ${gateMatch[1].toUpperCase()} • Non-Schengen` : 'Gate A4 • Non-Schengen';
+    } else if (/non-?schengen|granicz|paszport|border|bus gate|g2[5-9]|g3[0-2]/i.test(low)) {
+      zone = zones.find((z) => z.id === 'nonschengen') || zone;
+      const gateMatch = text.match(/(?:gate|bramk[ai]?)\s*(g?[0-9]{1,2})/i);
+      location = gateMatch ? `Non-Schengen • ${gateMatch[1].toUpperCase()}` : 'Kontrola Graniczna • G27 / Bus Gates';
+      category = 'AVSEC';
+    } else if (/schengen|gate|bramk|boarding|rękaw|g1[1-9]|g2[0-4]/i.test(low)) {
+      zone = zones.find((z) => z.id === 'schengen') || zone;
+      const gateMatch = text.match(/(?:gate|bramk[ai]?)\s*(g?[0-9]{1,2})/i);
+      location = gateMatch ? `Bramki Schengen • ${gateMatch[1].toUpperCase()}` : 'Bramki Schengen • G15';
       category = 'S2 — Seiton';
-    } else if (/bhs|bagaż|sortown|karuzel|taśmociąg|palet/i.test(low)) {
-      zone = zones.find((z) => z.id === 'bhs') || zone;
-      location = 'Sortownia BHS • Sektor B';
+    } else if (/przylot|arrival|bhs|bagaż|sortown|karuzel|taśmociąg|lost/i.test(low)) {
+      zone = zones.find((z) => z.id === 'arrivals_bhs') || zone;
+      location = 'Hala Przylotów & Sortownia BHS • Sektor B';
       category = /ewaku|wyjści|bhp/i.test(low) ? 'BHP' : 'S3 — Seiso';
-    } else if (/landside|hala|prm|wind|toalet|ogólnodost/i.test(low)) {
-      zone = zones.find((z) => z.id === 'landside') || zone;
-      location = 'Hala Główna T2 • Strefa Landside';
-      category = /ewaku/i.test(low) ? 'BHP' : 'OPS';
-    } else if (/kiss|forecourt|wózk|podjazd/i.test(low)) {
-      zone = zones.find((z) => z.id === 'kissfly') || zone;
-      location = 'Kiss & Fly • Forecourt T2';
-      category = 'S2 — Seiton';
-    } else if (/płyt|ramp|fod|stand|gse/i.test(low)) {
-      zone = zones.find((z) => z.id === 'ramp') || zone;
-      location = 'Stand 22 (PPS-1)';
-      category = 'FOD';
     }
 
     let priority = 'high';

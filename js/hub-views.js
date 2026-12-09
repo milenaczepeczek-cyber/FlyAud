@@ -258,8 +258,8 @@
     const ent = window.FlyAuEnterprise;
     const { zoneAnalytics, allDeficiencies } = ctx.computeZoneDeptAnalytics();
 
-    // Order flagship 5 zones first, then remaining zones
-    const preferredOrder = ['kissfly', 'security', 'gates', 'bhs', 'landside'];
+    // Keep canonical 7 Terminal T2 GDN zones order first
+    const preferredOrder = ['kissfly', 'pkm', 'departures', 'security', 'schengen', 'nonschengen', 'arrivals_bhs'];
     const orderedZoneAnalytics = [...zoneAnalytics].sort((a, b) => {
       const ia = preferredOrder.indexOf(a.zone.id);
       const ib = preferredOrder.indexOf(b.zone.id);

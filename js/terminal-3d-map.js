@@ -1,11 +1,13 @@
-/* FlyAu — Interactive 3D Architectural Airport Terminal Maquette (Three.js WebGL)
+/* FlyAu — Interactive 3D Architectural Airport Terminal T2 Maquette (Three.js WebGL)
    Port Lotniczy Gdańsk im. Lecha Wałęsy (GDN / EPGD)
-   Clean White + Baby Blue (#60A5FA / #E0F2FE / #F8FAFC)
-   Supports:
-   - Poziom 0 (Hala Główna: Kiss & Fly, PKM Train, Check-in & Departures, Security & Fast Track, Arrivals, Baggage Claim / BHS, Gates, Ramp, Aircraft Cabins, Hangar MRO, Cargo)
-   - Poziom 1 (Pirs Odlotów: Schengen G11-G24, Border Control, Non-Schengen G25-G30 & Bus Gates, Jetbridges & Aircraft, Apron)
-   - Stacked Dual-Level 3D View ('both')
-   - Full 360° Orbit, Smooth Zoom (wheel / pinch / HUD), Pan (right-drag / 2-finger), and Ease-In-Out Camera Fly-To on Click
+   Canonical 7 Real Terminal T2 Zones (1:1 Single Source of Truth):
+   1. kissfly      — Strefa Kiss & Fly (Podjazd przed Terminalem T2)
+   2. pkm          — Stacja Kolejowa PKM & Komunikacja (Train / Bus / Taxi)
+   3. departures   — Hala Odlotów & Check-in (Departures / Landside)
+   4. security     — Kontrola Bezpieczeństwa & Fast Track (Security Control)
+   5. schengen     — Bramki Odlotów — Strefa Schengen (Gates G11–G24)
+   6. nonschengen  — Kontrola Graniczna & Strefa Non-Schengen (Border Control / Gates G25–G32 & Bus Gates)
+   7. arrivals_bhs — Hala Przylotów & Sortownia Bagażowa (Arrivals / Baggage Claim & BHS)
 */
 
 (function () {
@@ -18,27 +20,71 @@
       .replace(/"/g, '&quot;');
   }
 
-  // Master metadata of all interactive architectural areas across Poziom 0 & Poziom 1
-  const AREAS_3D = [
-    // POZIOM 0 — HALA GŁÓWNA
-    { key: 'p0_kissfly', level: 'level0', zoneId: 'kissfly', title: 'Strefa Kiss & Fly (Podjazd)', shortLabel: 'Kiss & Fly', focus: [0, 0.6, 12.2], radius: 22, labelPos: [-8, 1.8, 12.2] },
-    { key: 'p0_pkm', level: 'level0', zoneId: 'kissfly', title: 'Stacja Kolejowa / Train (PKM)', shortLabel: 'Train (PKM)', focus: [7, 1.8, 14.8], radius: 20, labelPos: [9.5, 3.0, 15.2] },
-    { key: 'p0_checkin', level: 'level0', zoneId: 'landside', title: 'Check-in & Departures (Odloty)', shortLabel: 'Check-in & Departures', focus: [-11.5, 1.1, 5.2], radius: 18, labelPos: [-12, 2.6, 5.4] },
-    { key: 'p0_security', level: 'level0', zoneId: 'security', title: 'Security Control & Fast Track', shortLabel: 'Security & Fast Track', focus: [-1.2, 1.3, 3.2], radius: 17, labelPos: [-1.2, 3.0, 3.2] },
-    { key: 'p0_arrivals', level: 'level0', zoneId: 'landside', title: 'Arrivals (Hala Przylotów)', shortLabel: 'Arrivals', focus: [10.8, 1.1, 5.4], radius: 18, labelPos: [10.8, 2.5, 5.4] },
-    { key: 'p0_bhs', level: 'level0', zoneId: 'bhs', title: 'Baggage Claim / Sortownia BHS', shortLabel: 'Baggage Claim / BHS', focus: [11.2, 1.2, -2.6], radius: 18, labelPos: [11.2, 2.7, -2.6] },
-    { key: 'p0_gates', level: 'level0', zoneId: 'gates', title: 'Gates (Poczekalnia Parter)', shortLabel: 'Gates (Poziom 0)', focus: [-11.5, 1.2, -2.6], radius: 18, labelPos: [-11.5, 2.6, -2.6] },
-    { key: 'p0_ramp', level: 'level0', zoneId: 'ramp', title: 'Płyta Postojowa PPS (Ramp & GSE)', shortLabel: 'Płyta Ramp', focus: [0, 0.6, -11.5], radius: 24, labelPos: [-17.5, 1.6, -10.5] },
-    { key: 'p0_cabin', level: 'level0', zoneId: 'cabin', title: 'Kabiny Samolotów (Turnaround)', shortLabel: 'Kabiny przy Rękawach', focus: [-2, 1.5, -13.2], radius: 22, labelPos: [-2, 3.1, -13.2] },
-    { key: 'p0_hangar', level: 'level0', zoneId: 'hangar', title: 'Hangar MRO (Obsługa techniczna)', shortLabel: 'Hangar MRO', focus: [-23.5, 1.8, -11.2], radius: 17, labelPos: [-23.5, 4.0, -11.2] },
-    { key: 'p0_cargo', level: 'level0', zoneId: 'cargo', title: 'Terminal Cargo & DGR', shortLabel: 'Terminal Cargo', focus: [23.5, 1.8, -11.2], radius: 17, labelPos: [23.5, 3.8, -11.2] },
-
-    // POZIOM 1 — PIRS ODLOTÓW
-    { key: 'p1_schengen', level: 'level1', zoneId: 'gates', title: 'Pirs Schengen (Bramki G11–G24)', shortLabel: 'Schengen (G11–G24)', focus: [-7.5, 1.6, 2.2], radius: 23, labelPos: [-7.5, 3.2, 2.2] },
-    { key: 'p1_border', level: 'level1', zoneId: 'security', title: 'Border Control (Kontrola Graniczna)', shortLabel: 'Border Control', focus: [9.5, 1.6, 2.2], radius: 16, labelPos: [9.5, 3.2, 2.2] },
-    { key: 'p1_nonschengen', level: 'level1', zoneId: 'gates', title: 'Non-Schengen (G25–G30) & Bus Gates', shortLabel: 'Non-Schengen (G25–G30)', focus: [17.8, 1.6, 2.2], radius: 18, labelPos: [17.8, 3.2, 2.2] },
-    { key: 'p1_cabin', level: 'level1', zoneId: 'cabin', title: 'Samoloty i Rękawy Pirsu', shortLabel: 'Samoloty przy Pirsie', focus: [-3, 1.6, -8.8], radius: 24, labelPos: [-5.5, 3.1, -8.8] },
-    { key: 'p1_ramp', level: 'level1', zoneId: 'ramp', title: 'Płyta PPS przy Pirsie Odlotów', shortLabel: 'Płyta Pirsu PPS', focus: [4, 0.7, -8.0], radius: 25, labelPos: [11.5, 1.8, -10.0] }
+  // Exact 7 Canonical Terminal T2 GDN Zones (1:1 with FlyAuData.getDefaultZones())
+  const ZONES_3D = [
+    {
+      zoneId: 'kissfly',
+      floorGroup: 'level0',
+      title: 'Strefa Kiss & Fly (Podjazd przed Terminalem T2)',
+      shortLabel: '1. Kiss & Fly',
+      focus: [0, 0.5, 11.4],
+      radius: 22,
+      labelPos: [-9.5, 1.9, 11.4]
+    },
+    {
+      zoneId: 'pkm',
+      floorGroup: 'level0',
+      title: 'Stacja Kolejowa PKM & Komunikacja (Train / Bus / Taxi)',
+      shortLabel: '2. Stacja PKM & Bus/Taxi',
+      focus: [8.5, 1.8, 15.2],
+      radius: 21,
+      labelPos: [9.0, 3.1, 15.6]
+    },
+    {
+      zoneId: 'departures',
+      floorGroup: 'level0',
+      title: 'Hala Odlotów & Check-in (Departures / Landside)',
+      shortLabel: '3. Hala Odlotów & Check-in',
+      focus: [-11.5, 1.1, 4.8],
+      radius: 19,
+      labelPos: [-11.8, 2.7, 4.8]
+    },
+    {
+      zoneId: 'security',
+      floorGroup: 'level0',
+      title: 'Kontrola Bezpieczeństwa & Fast Track (Security Control)',
+      shortLabel: '4. Security & Fast Track',
+      focus: [-1.2, 1.3, 3.4],
+      radius: 17,
+      labelPos: [-1.2, 3.1, 3.4]
+    },
+    {
+      zoneId: 'schengen',
+      floorGroup: 'level1',
+      title: 'Bramki Odlotów — Strefa Schengen (Gates G11–G24)',
+      shortLabel: '5. Bramki Schengen (G11–G24)',
+      focus: [-7.6, 1.6, -5.2],
+      radius: 22,
+      labelPos: [-7.8, 3.3, -5.2]
+    },
+    {
+      zoneId: 'nonschengen',
+      floorGroup: 'level1',
+      title: 'Kontrola Graniczna & Strefa Non-Schengen (G25–G32 & Bus Gates)',
+      shortLabel: '6. Non-Schengen & Border (G25–G32)',
+      focus: [13.5, 1.6, -5.2],
+      radius: 19,
+      labelPos: [13.5, 3.3, -5.2]
+    },
+    {
+      zoneId: 'arrivals_bhs',
+      floorGroup: 'level0',
+      title: 'Hala Przylotów & Sortownia Bagażowa (Arrivals / BHS)',
+      shortLabel: '7. Przyloty & Sortownia BHS',
+      focus: [12.0, 1.2, 4.2],
+      radius: 19,
+      labelPos: [12.0, 2.8, 4.2]
+    }
   ];
 
   function createMaquette(options) {
@@ -47,15 +93,14 @@
 
     const {
       viewportEl,
-      initialLevel = 'level0',
-      initialSelectedKey = 'p0_security',
+      initialLevel = 'all', // 'all' | 'level0' | 'level1'
+      initialSelectedZoneId = 'security',
       getStatusForZone,
-      onSelectArea
+      onSelectZone
     } = options;
 
     if (!viewportEl) return null;
 
-    // Clear viewport and mount sub-layers
     viewportEl.innerHTML = '';
     const canvasWrap = document.createElement('div');
     canvasWrap.className = 'map3d-canvas-wrap';
@@ -72,14 +117,13 @@
       document.body.appendChild(tooltipEl);
     }
 
-    // Scene, Camera & Renderer
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#F5FAFF');
-    scene.fog = new THREE.Fog('#F5FAFF', 68, 125);
+    scene.fog = new THREE.Fog('#F5FAFF', 72, 130);
 
     const width = Math.max(320, viewportEl.clientWidth || 720);
     const height = Math.max(320, viewportEl.clientHeight || 560);
-    const camera = new THREE.PerspectiveCamera(40, width / height, 0.2, 200);
+    const camera = new THREE.PerspectiveCamera(40, width / height, 0.2, 220);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -89,18 +133,18 @@
     canvasWrap.appendChild(renderer.domElement);
 
     // Architectural Studio Lighting
-    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xdbeafe, 0.92);
-    hemiLight.position.set(0, 40, 0);
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xdbeafe, 0.94);
+    hemiLight.position.set(0, 42, 0);
     scene.add(hemiLight);
 
     const dirLight = new THREE.DirectionalLight(0xffffff, 0.72);
-    dirLight.position.set(26, 38, 28);
+    dirLight.position.set(28, 40, 26);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.width = 2048;
     dirLight.shadow.mapSize.height = 2048;
     dirLight.shadow.camera.near = 5;
-    dirLight.shadow.camera.far = 110;
-    const d = 38;
+    dirLight.shadow.camera.far = 115;
+    const d = 40;
     dirLight.shadow.camera.left = -d;
     dirLight.shadow.camera.right = d;
     dirLight.shadow.camera.top = d;
@@ -108,12 +152,12 @@
     dirLight.shadow.bias = -0.0005;
     scene.add(dirLight);
 
-    const rimLight = new THREE.DirectionalLight(0xbae6fd, 0.35);
+    const rimLight = new THREE.DirectionalLight(0xbae6fd, 0.34);
     rimLight.position.set(-28, 18, -22);
     scene.add(rimLight);
 
     // Ground & Blueprint Grid
-    const groundGeo = new THREE.PlaneGeometry(160, 140);
+    const groundGeo = new THREE.PlaneGeometry(170, 150);
     const groundMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.96, metalness: 0.02 });
     const ground = new THREE.Mesh(groundGeo, groundMat);
     ground.rotation.x = -Math.PI / 2;
@@ -127,12 +171,11 @@
     gridHelper.material.transparent = true;
     scene.add(gridHelper);
 
-    // Resource tracking for clean disposal
     const geometries = [groundGeo];
     const materials = [groundMat];
     const interactiveMeshes = [];
-    const areaMeshGroups = new Map(); // areaKey -> { padMat, padEdgeMat, areaMeta, worldMarkerGroup }
-    const labelDomMap = new Map(); // areaKey -> button el
+    const zoneEntries = new Map(); // zoneId -> { meta, pad, padMat, padEdgeMat, anchor, baseColor, level }
+    const labelDomMap = new Map(); // zoneId -> button el
 
     function trackGeo(g) { geometries.push(g); return g; }
     function trackMat(m) { materials.push(m); return m; }
@@ -164,13 +207,12 @@
             opacity: isTrans ? 0.55 : 0.42
           })
         );
-        const lines = new THREE.LineSegments(edgesGeo, edgeMat);
-        mesh.add(lines);
+        mesh.add(new THREE.LineSegments(edgesGeo, edgeMat));
       }
       return { mesh, mat };
     }
 
-    function registerInteractivePad(parent, areaMeta, w, h, dSize, x, y, z, defaultColor = 0xffffff) {
+    function registerInteractivePad(parent, zoneMeta, w, h, dSize, x, y, z, defaultColor = 0xffffff) {
       const geo = trackGeo(new THREE.BoxGeometry(w, h, dSize));
       const padMat = trackMat(
         new THREE.MeshStandardMaterial({
@@ -178,30 +220,27 @@
           roughness: 0.72,
           metalness: 0.04,
           transparent: true,
-          opacity: 0.94
+          opacity: 0.95
         })
       );
       const pad = new THREE.Mesh(geo, padMat);
       pad.position.set(x, y, z);
       pad.receiveShadow = true;
-      pad.userData.areaKey = areaMeta.key;
-      pad.userData.zoneId = areaMeta.zoneId;
+      pad.userData.zoneId = zoneMeta.zoneId;
       parent.add(pad);
 
       const edgesGeo = trackGeo(new THREE.EdgesGeometry(geo));
-      const padEdgeMat = trackMat(new THREE.LineBasicMaterial({ color: 0x94a3b8, linewidth: 1 }));
-      const edgeLines = new THREE.LineSegments(edgesGeo, padEdgeMat);
-      pad.add(edgeLines);
+      const padEdgeMat = trackMat(new THREE.LineBasicMaterial({ color: 0x94a3b8 }));
+      pad.add(new THREE.LineSegments(edgesGeo, padEdgeMat));
 
       interactiveMeshes.push(pad);
 
-      // Helper anchor for projecting label cleanly
       const anchor = new THREE.Object3D();
-      anchor.position.set(areaMeta.labelPos[0], areaMeta.labelPos[1], areaMeta.labelPos[2]);
+      anchor.position.set(zoneMeta.labelPos[0], zoneMeta.labelPos[1], zoneMeta.labelPos[2]);
       parent.add(anchor);
 
-      areaMeshGroups.set(areaMeta.key, {
-        areaMeta,
+      zoneEntries.set(zoneMeta.zoneId, {
+        meta: zoneMeta,
         pad,
         padMat,
         padEdgeMat,
@@ -211,17 +250,16 @@
       return pad;
     }
 
-    function tagGroupInteractive(group, areaKey, zoneId) {
+    function tagGroupInteractive(group, zoneId) {
       group.traverse((child) => {
         if (child.isMesh) {
-          child.userData.areaKey = areaKey;
           child.userData.zoneId = zoneId;
           interactiveMeshes.push(child);
         }
       });
     }
 
-    function buildAircraft3D(parent, x, y, z, rotY = 0, areaKey = null, zoneId = 'cabin') {
+    function buildDecorativeAircraft(parent, x, y, z, rotY, zoneId) {
       const grp = new THREE.Group();
       grp.position.set(x, y, z);
       grp.rotation.y = rotY;
@@ -231,301 +269,207 @@
       const darkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.2 }));
       const edgeMat = trackMat(new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.45 }));
 
-      // Fuselage
-      const fuseGeo = trackGeo(new THREE.CylinderGeometry(0.46, 0.42, 5.2, 16));
+      const fuseGeo = trackGeo(new THREE.CylinderGeometry(0.45, 0.4, 5.1, 16));
       fuseGeo.rotateX(Math.PI / 2);
       const fuse = new THREE.Mesh(fuseGeo, whiteMat);
       fuse.position.y = 0.85;
       fuse.castShadow = true;
       grp.add(fuse);
 
-      // Nose & Tail cones
-      const noseGeo = trackGeo(new THREE.ConeGeometry(0.46, 1.0, 16));
+      const noseGeo = trackGeo(new THREE.ConeGeometry(0.45, 0.95, 16));
       noseGeo.rotateX(Math.PI / 2);
       const nose = new THREE.Mesh(noseGeo, whiteMat);
-      nose.position.set(0, 0.85, 3.1);
+      nose.position.set(0, 0.85, 3.0);
       grp.add(nose);
 
-      const cockpitGeo = trackGeo(new THREE.BoxGeometry(0.42, 0.16, 0.35));
-      const cockpit = new THREE.Mesh(cockpitGeo, darkMat);
-      cockpit.position.set(0, 1.04, 2.75);
+      const cockpit = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.4, 0.16, 0.34)), darkMat);
+      cockpit.position.set(0, 1.04, 2.68);
       grp.add(cockpit);
 
-      // Main swept wing
       const wingShape = new THREE.Shape();
-      wingShape.moveTo(0, 0.7);
-      wingShape.lineTo(3.4, -0.7);
-      wingShape.lineTo(3.4, -1.15);
+      wingShape.moveTo(0, 0.65);
+      wingShape.lineTo(3.25, -0.7);
+      wingShape.lineTo(3.25, -1.1);
       wingShape.lineTo(0, -0.3);
-      wingShape.lineTo(-3.4, -1.15);
-      wingShape.lineTo(-3.4, -0.7);
+      wingShape.lineTo(-3.25, -1.1);
+      wingShape.lineTo(-3.25, -0.7);
       wingShape.closePath();
 
       const wingGeo = trackGeo(new THREE.ExtrudeGeometry(wingShape, { depth: 0.1, bevelEnabled: false }));
       wingGeo.rotateX(Math.PI / 2);
       const wings = new THREE.Mesh(wingGeo, whiteMat);
-      wings.position.set(0, 0.82, 0.4);
+      wings.position.set(0, 0.82, 0.35);
       wings.castShadow = true;
       wings.add(new THREE.LineSegments(trackGeo(new THREE.EdgesGeometry(wingGeo)), edgeMat));
       grp.add(wings);
 
-      // Twin Engines
-      [-1.15, 1.15].forEach((ex) => {
-        const engGeo = trackGeo(new THREE.CylinderGeometry(0.2, 0.2, 0.85, 12));
+      [-1.1, 1.1].forEach((ex) => {
+        const engGeo = trackGeo(new THREE.CylinderGeometry(0.19, 0.19, 0.8, 12));
         engGeo.rotateX(Math.PI / 2);
         const eng = new THREE.Mesh(engGeo, accentMat);
-        eng.position.set(ex, 0.56, 0.45);
+        eng.position.set(ex, 0.56, 0.42);
         eng.castShadow = true;
         grp.add(eng);
       });
 
-      // Tail stabilizer
-      const hTailGeo = trackGeo(new THREE.BoxGeometry(2.0, 0.08, 0.5));
-      const hTail = new THREE.Mesh(hTailGeo, whiteMat);
-      hTail.position.set(0, 0.92, -2.35);
+      const hTail = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.9, 0.08, 0.48)), whiteMat);
+      hTail.position.set(0, 0.92, -2.3);
       grp.add(hTail);
 
-      const vTailGeo = trackGeo(new THREE.BoxGeometry(0.1, 1.1, 0.75));
-      const vTail = new THREE.Mesh(vTailGeo, accentMat);
-      vTail.position.set(0, 1.45, -2.35);
+      const vTail = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.1, 1.05, 0.72)), accentMat);
+      vTail.position.set(0, 1.42, -2.3);
       vTail.castShadow = true;
       grp.add(vTail);
 
-      if (areaKey) tagGroupInteractive(grp, areaKey, zoneId);
+      tagGroupInteractive(grp, zoneId);
       parent.add(grp);
-      return grp;
     }
 
-    function buildTrain3D(parent, x, y, z, areaKey, zoneId) {
+    function buildTrain3D(parent, x, y, z, zoneId) {
       const grp = new THREE.Group();
       grp.position.set(x, y, z);
-      // Car 1 + Car 2
       [-2.35, 2.35].forEach((cx) => {
         addBoxWithEdges(grp, 4.3, 0.85, 0.95, cx, 0.55, 0, 0xffffff, 0x475569);
         addBoxWithEdges(grp, 4.32, 0.2, 0.97, cx, 0.85, 0, 0x60a5fa, 0x3b82f6);
         addBoxWithEdges(grp, 3.6, 0.32, 0.98, cx, 0.6, 0, 0xbfdbfe, 0x64748b);
       });
-      // Connector bellows
       addBoxWithEdges(grp, 0.45, 0.72, 0.82, 0, 0.52, 0, 0x94a3b8, 0x475569);
-      tagGroupInteractive(grp, areaKey, zoneId);
+      tagGroupInteractive(grp, zoneId);
       parent.add(grp);
-      return grp;
     }
 
-    function buildCarousel3D(parent, x, y, z, len = 3.2, areaKey = null, zoneId = 'bhs') {
+    function buildCarousel3D(parent, x, y, z, len, zoneId) {
       const grp = new THREE.Group();
       grp.position.set(x, y, z);
       addBoxWithEdges(grp, 1.15, 0.32, len, 0, 0.2, 0, 0x475569, 0x1e293b);
       addBoxWithEdges(grp, 0.62, 0.42, len - 0.55, 0, 0.25, 0, 0xe2e8f0, 0x94a3b8);
-      if (areaKey) tagGroupInteractive(grp, areaKey, zoneId);
+      tagGroupInteractive(grp, zoneId);
       parent.add(grp);
-      return grp;
     }
 
     // =========================================================================
-    // LEVEL 0 GROUP — HALA GŁÓWNA (LANDSIDE, SECURITY, BHS & ARRIVALS)
+    // UNIFIED PORT LOTNICZY GDAŃSK (TERMINAL T2) — EXACT 7 ZONES IN 3D
     // =========================================================================
-    const level0Group = new THREE.Group();
-    scene.add(level0Group);
+    const rootGroup = new THREE.Group();
+    scene.add(rootGroup);
 
-    // Base structural platform
-    addBoxWithEdges(level0Group, 56, 0.28, 36, 0, 0.14, 0, 0xf8fafc, 0xcbd5e1, 1, false);
+    // Base plinth + Airside background slab
+    addBoxWithEdges(rootGroup, 54, 0.28, 40, 0, 0.14, 0, 0xf8fafc, 0xcbd5e1, 1, false);
+    addBoxWithEdges(rootGroup, 50, 0.1, 10.5, 0, 0.32, -14.5, 0xf1f5f9, 0xe2e8f0, 1, false);
 
-    // 1. Airside Apron (Ramp)
-    const p0RampMeta = AREAS_3D.find((a) => a.key === 'p0_ramp');
-    registerInteractivePad(level0Group, p0RampMeta, 34, 0.14, 11.5, 0, 0.35, -12.2, 0xf1f5f9);
-    // Stand markings
-    [-12, -2, 8].forEach((sx) => {
-      addBoxWithEdges(level0Group, 0.12, 0.04, 7.5, sx, 0.44, -12.8, 0x94a3b8, null, 0.7, false);
-    });
-
-    // 2. Hangar MRO & Terminal Cargo satellites
-    const p0HangarMeta = AREAS_3D.find((a) => a.key === 'p0_hangar');
-    registerInteractivePad(level0Group, p0HangarMeta, 7.4, 0.22, 8.2, -23.5, 0.39, -11.2, 0xf8fafc);
-    addBoxWithEdges(level0Group, 6.2, 2.4, 6.8, -23.5, 1.65, -11.2, 0xffffff, 0x64748b);
-    addBoxWithEdges(level0Group, 6.5, 0.25, 7.1, -23.5, 2.95, -11.2, 0xdbeafe, 0x3b82f6);
-    tagGroupInteractive(level0Group.children[level0Group.children.length - 1], 'p0_hangar', 'hangar');
-
-    const p0CargoMeta = AREAS_3D.find((a) => a.key === 'p0_cargo');
-    registerInteractivePad(level0Group, p0CargoMeta, 7.4, 0.22, 8.2, 23.5, 0.39, -11.2, 0xf8fafc);
-    addBoxWithEdges(level0Group, 6.2, 1.85, 6.8, 23.5, 1.4, -11.2, 0xffffff, 0x64748b);
-    // ULD pallets
-    [-1.6, 0, 1.6].forEach((uz) => {
-      addBoxWithEdges(level0Group, 1.1, 0.45, 1.0, 19.8, 0.65, -11.2 + uz, 0xbae6fd, 0x3b82f6);
-    });
-
-    // 3. Kiss & Fly Roadway
-    const p0KissMeta = AREAS_3D.find((a) => a.key === 'p0_kissfly');
-    registerInteractivePad(level0Group, p0KissMeta, 52, 0.14, 4.4, 0, 0.35, 12.2, 0xe2e8f0);
-    // Crosswalks + lane dashes
-    [-9.5, 0, 9.5].forEach((cx) => {
+    // 1. STREFA KISS & FLY (Front Roadway z=11.4)
+    const mKiss = ZONES_3D.find((z) => z.zoneId === 'kissfly');
+    registerInteractivePad(rootGroup, mKiss, 48, 0.16, 4.4, 0, 0.36, 11.4, 0xe2e8f0);
+    [-10, 0, 10].forEach((cx) => {
       for (let i = -2; i <= 2; i++) {
-        addBoxWithEdges(level0Group, 0.35, 0.04, 3.2, cx + i * 0.6, 0.44, 12.2, 0xffffff, null, 1, false);
+        addBoxWithEdges(rootGroup, 0.34, 0.04, 3.0, cx + i * 0.58, 0.45, 11.4, 0xffffff, null, 1, false);
       }
     });
-    // Yellow Taxi & White/Baby Blue Shuttle Bus
     const taxiGrp = new THREE.Group();
-    addBoxWithEdges(taxiGrp, 1.6, 0.55, 0.85, 5.2, 0.72, 11.8, 0xfacc15, 0xca8a04);
-    addBoxWithEdges(taxiGrp, 0.9, 0.35, 0.75, 5.1, 1.1, 11.8, 0xfef08a, 0xca8a04);
-    tagGroupInteractive(taxiGrp, 'p0_kissfly', 'kissfly');
-    level0Group.add(taxiGrp);
+    addBoxWithEdges(taxiGrp, 1.6, 0.55, 0.85, 5.2, 0.72, 11.0, 0xfacc15, 0xca8a04);
+    addBoxWithEdges(taxiGrp, 0.9, 0.35, 0.75, 5.1, 1.1, 11.0, 0xfef08a, 0xca8a04);
+    tagGroupInteractive(taxiGrp, 'kissfly');
+    rootGroup.add(taxiGrp);
 
     const busGrp = new THREE.Group();
-    addBoxWithEdges(busGrp, 3.6, 1.05, 1.0, -5.5, 0.96, 13.0, 0xffffff, 0x475569);
-    addBoxWithEdges(busGrp, 3.62, 0.25, 1.02, -5.5, 1.38, 13.0, 0x60a5fa, 0x2563eb);
-    tagGroupInteractive(busGrp, 'p0_kissfly', 'kissfly');
-    level0Group.add(busGrp);
+    addBoxWithEdges(busGrp, 3.6, 1.05, 1.0, -5.5, 0.96, 12.2, 0xffffff, 0x475569);
+    addBoxWithEdges(busGrp, 3.62, 0.25, 1.02, -5.5, 1.38, 12.2, 0x60a5fa, 0x2563eb);
+    tagGroupInteractive(busGrp, 'kissfly');
+    rootGroup.add(busGrp);
 
-    // 4. Train PKM Viaduct + Skywalk Footbridge
-    const p0PkmMeta = AREAS_3D.find((a) => a.key === 'p0_pkm');
-    registerInteractivePad(level0Group, p0PkmMeta, 54, 0.32, 2.2, 0, 0.95, 15.2, 0xe2e8f0);
+    // 2. STACJA KOLEJOWA PKM & KOMUNIKACJA (Train / Bus / Taxi z=15.6)
+    const mPkm = ZONES_3D.find((z) => z.zoneId === 'pkm');
+    registerInteractivePad(rootGroup, mPkm, 50, 0.32, 2.6, 0, 0.96, 15.6, 0xe2e8f0);
     [-20, -10, 0, 10, 20].forEach((px) => {
-      addBoxWithEdges(level0Group, 0.7, 0.8, 0.9, px, 0.55, 15.2, 0xcbd5e1, 0x94a3b8);
+      addBoxWithEdges(rootGroup, 0.7, 0.8, 0.9, px, 0.56, 15.6, 0xcbd5e1, 0x94a3b8);
     });
-    buildTrain3D(level0Group, 9.5, 1.12, 15.2, 'p0_pkm', 'kissfly');
-    // Elevated Baby Blue glass skywalk into Arrivals
-    const skywalk = addBoxWithEdges(level0Group, 1.4, 0.85, 6.2, 14.2, 1.55, 12.2, 0xdbeafe, 0x3b82f6, 0.72);
-    tagGroupInteractive(skywalk.mesh, 'p0_pkm', 'kissfly');
+    buildTrain3D(rootGroup, 9.5, 1.15, 15.6, 'pkm');
+    const skywalk = addBoxWithEdges(rootGroup, 1.45, 0.88, 6.4, 14.0, 1.56, 12.2, 0xdbeafe, 0x3b82f6, 0.72);
+    tagGroupInteractive(skywalk.mesh, 'pkm');
 
-    // Terminal T2 Architectural Perimeter Walls (Open isometric cutaway height = 2.0)
-    addBoxWithEdges(level0Group, 38.4, 2.0, 0.28, 0, 1.35, -7.2, 0xf1f5f9, 0x64748b, 0.85);
-    addBoxWithEdges(level0Group, 0.28, 2.0, 16.4, -19.2, 1.35, 1.0, 0xffffff, 0x64748b);
-    addBoxWithEdges(level0Group, 0.28, 2.0, 16.4, 19.2, 1.35, 1.0, 0xffffff, 0x64748b);
-    // Front glazed facade segments with entrance openings
-    addBoxWithEdges(level0Group, 11.5, 1.75, 0.22, -13.3, 1.25, 9.2, 0xe0f2fe, 0x60a5fa, 0.55);
-    addBoxWithEdges(level0Group, 9.5, 1.75, 0.22, 0.5, 1.25, 9.2, 0xe0f2fe, 0x60a5fa, 0.55);
-    addBoxWithEdges(level0Group, 11.0, 1.75, 0.22, 13.6, 1.25, 9.2, 0xe0f2fe, 0x60a5fa, 0.55);
+    // Architectural Terminal T2 Outer Perimeter Frame
+    addBoxWithEdges(rootGroup, 42.4, 2.0, 0.26, 0, 1.36, -9.8, 0xf1f5f9, 0x64748b, 0.85);
+    addBoxWithEdges(rootGroup, 0.26, 2.0, 18.8, -21.2, 1.36, -0.4, 0xffffff, 0x64748b);
+    addBoxWithEdges(rootGroup, 0.26, 2.0, 18.8, 21.2, 1.36, -0.4, 0xffffff, 0x64748b);
+    // Front glazed entrance facade
+    addBoxWithEdges(rootGroup, 13.5, 1.75, 0.22, -14.2, 1.25, 8.9, 0xe0f2fe, 0x60a5fa, 0.55);
+    addBoxWithEdges(rootGroup, 8.5, 1.75, 0.22, -1.2, 1.25, 8.9, 0xe0f2fe, 0x60a5fa, 0.55);
+    addBoxWithEdges(rootGroup, 13.5, 1.75, 0.22, 13.5, 1.25, 8.9, 0xe0f2fe, 0x60a5fa, 0.55);
 
-    // 5. Check-in & Departures (Left Front)
-    const p0CheckinMeta = AREAS_3D.find((a) => a.key === 'p0_checkin');
-    registerInteractivePad(level0Group, p0CheckinMeta, 12.6, 0.16, 7.6, -12.4, 0.38, 5.2, 0xf0fdf4);
-    const checkinGrp = new THREE.Group();
-    [-16.2, -13.2, -10.2].forEach((cx) => {
-      addBoxWithEdges(checkinGrp, 1.8, 0.65, 2.2, cx, 0.78, 5.0, 0xffffff, 0x64748b);
-      addBoxWithEdges(checkinGrp, 1.82, 0.12, 2.22, cx, 1.12, 5.0, 0xbbf7d0, 0x16a34a);
+    // 3. HALA ODLOTÓW & CHECK-IN (Departures / Landside — Left-Front)
+    const mDep = ZONES_3D.find((z) => z.zoneId === 'departures');
+    registerInteractivePad(rootGroup, mDep, 14.5, 0.16, 8.2, -13.2, 0.38, 4.6, 0xf0fdf4);
+    const depGrp = new THREE.Group();
+    [-17.4, -14.0, -10.6].forEach((cx) => {
+      addBoxWithEdges(depGrp, 1.9, 0.65, 2.3, cx, 0.78, 4.5, 0xffffff, 0x64748b);
+      addBoxWithEdges(depGrp, 1.92, 0.12, 2.32, cx, 1.12, 4.5, 0xbbf7d0, 0x16a34a);
     });
-    tagGroupInteractive(checkinGrp, 'p0_checkin', 'landside');
-    level0Group.add(checkinGrp);
+    // PRM Desk + Self-check-in kiosks
+    addBoxWithEdges(depGrp, 2.2, 0.58, 0.9, -7.8, 0.72, 6.8, 0xe0f2fe, 0x3b82f6);
+    tagGroupInteractive(depGrp, 'departures');
+    rootGroup.add(depGrp);
 
-    // 6. Security Control & Fast Track (Center Baby Blue Highlight Zone)
-    const p0SecMeta = AREAS_3D.find((a) => a.key === 'p0_security');
-    registerInteractivePad(level0Group, p0SecMeta, 9.4, 0.18, 9.6, -1.2, 0.39, 3.2, 0xdbeafe);
+    // 4. KONTROLA BEZPIECZEŃSTWA & FAST TRACK (Center Glass Pavilion)
+    const mSec = ZONES_3D.find((z) => z.zoneId === 'security');
+    registerInteractivePad(rootGroup, mSec, 9.4, 0.18, 9.6, -1.2, 0.39, 3.6, 0xdbeafe);
     const secGrp = new THREE.Group();
-    // Translucent glass partitions around security area
-    addBoxWithEdges(secGrp, 0.16, 1.55, 9.4, -5.8, 1.2, 3.2, 0xbae6fd, 0x3b82f6, 0.55);
-    addBoxWithEdges(secGrp, 0.16, 1.55, 9.4, 3.5, 1.2, 3.2, 0xbae6fd, 0x3b82f6, 0.55);
-    // 3 Security X-Ray Lanes + Walk-through Arches
+    addBoxWithEdges(secGrp, 0.16, 1.55, 9.4, -5.8, 1.2, 3.6, 0xbae6fd, 0x3b82f6, 0.55);
+    addBoxWithEdges(secGrp, 0.16, 1.55, 9.4, 3.5, 1.2, 3.6, 0xbae6fd, 0x3b82f6, 0.55);
     [-3.6, -1.2, 1.2].forEach((lx) => {
-      // Conveyor + X-ray tunnel
-      addBoxWithEdges(secGrp, 0.85, 0.48, 4.4, lx, 0.72, 2.8, 0xf8fafc, 0x475569);
-      addBoxWithEdges(secGrp, 1.05, 0.95, 1.2, lx, 0.96, 2.6, 0x60a5fa, 0x2563eb);
-      // Metal detector frame
-      addBoxWithEdges(secGrp, 0.9, 1.35, 0.3, lx + 0.95, 1.15, 3.5, 0xffffff, 0x3b82f6, 0.75);
+      addBoxWithEdges(secGrp, 0.85, 0.48, 4.4, lx, 0.72, 3.2, 0xf8fafc, 0x475569);
+      addBoxWithEdges(secGrp, 1.05, 0.95, 1.2, lx, 0.96, 3.0, 0x60a5fa, 0x2563eb);
+      addBoxWithEdges(secGrp, 0.9, 1.35, 0.3, lx + 0.95, 1.15, 3.9, 0xffffff, 0x3b82f6, 0.75);
     });
-    tagGroupInteractive(secGrp, 'p0_security', 'security');
-    level0Group.add(secGrp);
+    tagGroupInteractive(secGrp, 'security');
+    rootGroup.add(secGrp);
 
-    // 7. Arrivals (Right Front)
-    const p0ArrMeta = AREAS_3D.find((a) => a.key === 'p0_arrivals');
-    registerInteractivePad(level0Group, p0ArrMeta, 14.2, 0.16, 7.6, 11.4, 0.38, 5.2, 0xffffff);
+    // 7. HALA PRZYLOTÓW & SORTOWNIA BAGAŻOWA (Arrivals & BHS — Right-Front/Mid)
+    const mArr = ZONES_3D.find((z) => z.zoneId === 'arrivals_bhs');
+    registerInteractivePad(rootGroup, mArr, 16.4, 0.16, 9.2, 12.6, 0.38, 4.0, 0xf8fafc);
     const arrGrp = new THREE.Group();
-    addBoxWithEdges(arrGrp, 3.2, 0.65, 0.9, 10.8, 0.78, 3.5, 0xe0f2fe, 0x3b82f6);
-    addBoxWithEdges(arrGrp, 0.14, 1.3, 4.2, 4.4, 1.1, 5.5, 0xe0f2fe, 0x64748b, 0.55);
-    tagGroupInteractive(arrGrp, 'p0_arrivals', 'landside');
-    level0Group.add(arrGrp);
-
-    // 8. Baggage Claim / BHS (Right Back)
-    const p0BhsMeta = AREAS_3D.find((a) => a.key === 'p0_bhs');
-    registerInteractivePad(level0Group, p0BhsMeta, 14.6, 0.16, 8.2, 11.4, 0.38, -2.8, 0xf8fafc);
-    [6.0, 8.7, 11.4, 14.1, 16.8].forEach((bx) => {
-      buildCarousel3D(level0Group, bx, 0.46, -3.2, 4.4, 'p0_bhs', 'bhs');
+    [6.8, 9.4, 12.0, 14.6, 17.2].forEach((bx) => {
+      buildCarousel3D(arrGrp, bx, 0.46, 2.2, 3.6, 'arrivals_bhs');
     });
+    // Lost & Found & Arrivals Welcome Desk
+    addBoxWithEdges(arrGrp, 3.4, 0.65, 0.9, 12.0, 0.78, 6.8, 0xe0f2fe, 0x3b82f6);
+    tagGroupInteractive(arrGrp, 'arrivals_bhs');
+    rootGroup.add(arrGrp);
 
-    // 9. Gates Parter (Left Back)
-    const p0GatesMeta = AREAS_3D.find((a) => a.key === 'p0_gates');
-    registerInteractivePad(level0Group, p0GatesMeta, 12.6, 0.16, 7.6, -12.4, 0.38, -2.8, 0xf0f9ff);
-    const p0GatesGrp = new THREE.Group();
-    [-15.5, -11.5].forEach((gx) => {
-      addBoxWithEdges(p0GatesGrp, 2.2, 0.45, 0.9, gx, 0.68, -2.5, 0x93c5fd, 0x2563eb);
-      addBoxWithEdges(p0GatesGrp, 1.6, 0.62, 0.7, gx, 0.76, -5.2, 0xffffff, 0x64748b);
-    });
-    tagGroupInteractive(p0GatesGrp, 'p0_gates', 'gates');
-    level0Group.add(p0GatesGrp);
-
-    // 10. Jetbridges & 3 Parked Jetliners (Cabin)
-    const cabin0Grp = new THREE.Group();
-    [-12.5, -2.5, 8.0].forEach((jx) => {
-      addBoxWithEdges(cabin0Grp, 0.85, 0.9, 3.6, jx, 1.2, -9.0, 0xdbeafe, 0x3b82f6, 0.72);
-      buildAircraft3D(cabin0Grp, jx - 0.8, 0.42, -13.2, 0.42, 'p0_cabin', 'cabin');
-    });
-    tagGroupInteractive(cabin0Grp, 'p0_cabin', 'cabin');
-    level0Group.add(cabin0Grp);
-    registerInteractivePad(level0Group, AREAS_3D.find((a) => a.key === 'p0_cabin'), 26, 0.08, 5.2, -2, 0.38, -13.2, 0xeff6ff);
-
-    // =========================================================================
-    // LEVEL 1 GROUP — PIRS ODLOTÓW (SCHENGEN G11-G24 & NON-SCHENGEN G25-G30)
-    // =========================================================================
-    const level1Group = new THREE.Group();
-    scene.add(level1Group);
-
-    addBoxWithEdges(level1Group, 54, 0.26, 30, 0, 0.13, -2, 0xf8fafc, 0xcbd5e1, 1, false);
-
-    // P1 Apron Pad (Ramp)
-    const p1RampMeta = AREAS_3D.find((a) => a.key === 'p1_ramp');
-    registerInteractivePad(level1Group, p1RampMeta, 48, 0.12, 11.0, 0, 0.32, -8.5, 0xf1f5f9);
-
-    // Outer Pier Shell
-    addBoxWithEdges(level1Group, 47, 1.85, 0.24, 0, 1.2, 7.0, 0xffffff, 0x64748b);
-    addBoxWithEdges(level1Group, 47, 1.75, 0.2, 0, 1.15, -2.5, 0xdbeafe, 0x3b82f6, 0.55);
-
-    // 1. Schengen Pier Wing (Left/Center — Baby Blue)
-    const p1SchMeta = AREAS_3D.find((a) => a.key === 'p1_schengen');
-    registerInteractivePad(level1Group, p1SchMeta, 29, 0.18, 9.0, -7.8, 0.36, 2.2, 0xe0f2fe);
+    // 5. BRAMKI ODLOTÓW — STREFA SCHENGEN (Gates G11–G24 — Left/Center Pier)
+    const mSch = ZONES_3D.find((z) => z.zoneId === 'schengen');
+    registerInteractivePad(rootGroup, mSch, 26.8, 0.18, 8.2, -7.4, 0.38, -5.2, 0xe0f2fe);
     const schGrp = new THREE.Group();
-    [-19, -15, -11, -7, -3, 1, 5].forEach((gx) => {
-      // Boarding gate counter pod
-      addBoxWithEdges(schGrp, 1.7, 0.72, 0.9, gx, 0.8, -1.3, 0xffffff, 0x3b82f6);
-      // Gate waiting chairs
-      addBoxWithEdges(schGrp, 1.9, 0.38, 1.3, gx, 0.62, 1.0, 0x93c5fd, 0x2563eb);
-      // Boarding bridge pylon
-      addBoxWithEdges(schGrp, 0.95, 1.65, 1.2, gx, 1.2, -3.2, 0xdbeafe, 0x3b82f6, 0.85);
+    [-17.5, -13.5, -9.5, -5.5, -1.5, 2.5].forEach((gx) => {
+      addBoxWithEdges(schGrp, 1.7, 0.72, 0.9, gx, 0.8, -7.8, 0xffffff, 0x3b82f6);
+      addBoxWithEdges(schGrp, 1.9, 0.38, 1.3, gx, 0.62, -5.0, 0x93c5fd, 0x2563eb);
+      addBoxWithEdges(schGrp, 0.95, 1.65, 1.2, gx, 1.2, -9.4, 0xdbeafe, 0x3b82f6, 0.85);
     });
-    // Schengen Banner Arch
-    addBoxWithEdges(schGrp, 3.6, 0.8, 0.25, -7.0, 2.1, -0.5, 0xffffff, 0x2563eb);
-    tagGroupInteractive(schGrp, 'p1_schengen', 'gates');
-    level1Group.add(schGrp);
-
-    // 2. Border Control Hall (Center-Right Divider — Warm Sand/Amber Accent)
-    const p1BorderMeta = AREAS_3D.find((a) => a.key === 'p1_border');
-    registerInteractivePad(level1Group, p1BorderMeta, 5.4, 0.18, 9.0, 9.6, 0.36, 2.2, 0xfef3c7);
-    const borderGrp = new THREE.Group();
-    [-0.5, 1.5, 3.5].forEach((bz) => {
-      addBoxWithEdges(borderGrp, 1.6, 1.15, 0.85, 9.6, 1.0, bz, 0xffffff, 0xd97706);
+    // 3 Glass Jetbridges + Decorative White Aircraft docked to Schengen Pier
+    [-15.5, -7.0, 1.5].forEach((jx) => {
+      addBoxWithEdges(schGrp, 0.85, 0.9, 3.6, jx, 1.15, -11.4, 0xdbeafe, 0x3b82f6, 0.72);
+      buildDecorativeAircraft(schGrp, jx - 0.6, 0.4, -15.4, 0.38, 'schengen');
     });
-    tagGroupInteractive(borderGrp, 'p1_border', 'security');
-    level1Group.add(borderGrp);
+    tagGroupInteractive(schGrp, 'schengen');
+    rootGroup.add(schGrp);
 
-    // 3. Non-Schengen Wing & Bus Gates (Far Right)
-    const p1NonMeta = AREAS_3D.find((a) => a.key === 'p1_nonschengen');
-    registerInteractivePad(level1Group, p1NonMeta, 11.2, 0.18, 9.0, 18.2, 0.36, 2.2, 0xffedd5);
+    // 6. KONTROLA GRANICZNA & STREFA NON-SCHENGEN (Border Control / Gates G25–G32 & Bus Gates — Right Pier)
+    const mNon = ZONES_3D.find((z) => z.zoneId === 'nonschengen');
+    registerInteractivePad(rootGroup, mNon, 14.0, 0.18, 8.2, 13.8, 0.38, -5.2, 0xfef3c7);
     const nonGrp = new THREE.Group();
-    [14.5, 18.2, 21.8].forEach((gx) => {
-      addBoxWithEdges(nonGrp, 1.8, 0.72, 0.9, gx, 0.8, -1.3, 0xffffff, 0xd97706);
-      addBoxWithEdges(nonGrp, 1.6, 0.38, 1.1, gx, 0.62, 1.2, 0xfde68a, 0xb45309);
+    // Border Control Passport Booths separating Schengen & Non-Schengen
+    [-7.6, -5.4, -3.2].forEach((bz) => {
+      addBoxWithEdges(nonGrp, 1.6, 1.15, 0.9, 7.6, 1.0, bz, 0xffffff, 0xd97706);
     });
-    addBoxWithEdges(nonGrp, 2.4, 1.5, 1.2, 16.5, 1.15, -3.2, 0xfef3c7, 0xd97706);
-    tagGroupInteractive(nonGrp, 'p1_nonschengen', 'gates');
-    level1Group.add(nonGrp);
-
-    // 4. Elevated Jetbridges + 4 Commercial Jetliners (Level 1)
-    const cabin1Grp = new THREE.Group();
-    [-18.0, -9.5, -1.0, 16.5].forEach((jx) => {
-      addBoxWithEdges(cabin1Grp, 0.85, 0.9, 3.8, jx, 1.15, -5.0, 0xdbeafe, 0x3b82f6, 0.72);
-      buildAircraft3D(cabin1Grp, jx - 0.6, 0.4, -9.2, 0.38, 'p1_cabin', 'cabin');
+    // Non-Schengen Gates G25-G32 + Bus Gates pods
+    [11.4, 15.0, 18.6].forEach((gx) => {
+      addBoxWithEdges(nonGrp, 1.8, 0.72, 0.9, gx, 0.8, -7.8, 0xffffff, 0xd97706);
+      addBoxWithEdges(nonGrp, 1.6, 0.38, 1.1, gx, 0.62, -4.8, 0xfde68a, 0xb45309);
     });
-    tagGroupInteractive(cabin1Grp, 'p1_cabin', 'cabin');
-    level1Group.add(cabin1Grp);
-    registerInteractivePad(level1Group, AREAS_3D.find((a) => a.key === 'p1_cabin'), 42, 0.08, 4.8, 0, 0.36, -9.2, 0xeff6ff);
+    // Jetbridge + 4th Aircraft at Non-Schengen Pier
+    addBoxWithEdges(nonGrp, 0.85, 0.9, 3.6, 14.6, 1.15, -11.4, 0xfef3c7, 0xd97706, 0.75);
+    buildDecorativeAircraft(nonGrp, 14.0, 0.4, -15.4, 0.36, 'nonschengen');
+    tagGroupInteractive(nonGrp, 'nonschengen');
+    rootGroup.add(nonGrp);
 
     // =========================================================================
     // CAMERA STATE (360° ORBIT, PAN, ZOOM & EASE-IN-OUT FLY-TO)
@@ -533,57 +477,45 @@
     const camState = {
       theta: 0.62,
       phi: 0.92,
-      radius: 42,
-      target: new THREE.Vector3(0, 0.8, 1.5),
+      radius: 44,
+      target: new THREE.Vector3(0, 0.8, 0.5),
       goalTheta: 0.62,
       goalPhi: 0.92,
-      goalRadius: 42,
-      goalTarget: new THREE.Vector3(0, 0.8, 1.5)
+      goalRadius: 44,
+      goalTarget: new THREE.Vector3(0, 0.8, 0.5)
     };
 
     let currentLevel = initialLevel;
-    let selectedAreaKey = initialSelectedKey;
-    let hoveredAreaKey = null;
+    let selectedZoneId = initialSelectedZoneId;
+    let hoveredZoneId = null;
     let currentFilter = 'all';
     let zoneStatusCache = {};
-
-    let flyAnim = null; // { startTime, duration, fromTheta, fromPhi, fromRadius, fromTarget, toTheta, toPhi, toRadius, toTarget }
+    let flyAnim = null;
 
     function easeInOutCubic(t) {
       return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-    }
-
-    function applyLevelVisibility() {
-      if (currentLevel === 'level0') {
-        level0Group.visible = true;
-        level0Group.position.y = 0;
-        level1Group.visible = false;
-      } else if (currentLevel === 'level1') {
-        level0Group.visible = false;
-        level1Group.visible = true;
-        level1Group.position.y = 0;
-      } else {
-        level0Group.visible = true;
-        level0Group.position.y = 0;
-        level1Group.visible = true;
-        level1Group.position.y = 6.2;
-      }
     }
 
     function updateVisualMaterials(statusesByZone, filterMode = 'all') {
       zoneStatusCache = statusesByZone || {};
       currentFilter = filterMode || 'all';
 
-      areaMeshGroups.forEach((entry, key) => {
-        const meta = entry.areaMeta;
-        const st = zoneStatusCache[meta.zoneId] || { openCnt: 0, criticalCnt: 0, score: 100 };
-        const isSelected = key === selectedAreaKey;
-        const isHovered = key === hoveredAreaKey;
-
+      zoneEntries.forEach((entry, zId) => {
+        const meta = entry.meta;
+        const st = zoneStatusCache[zId] || { openCnt: 0, criticalCnt: 0, score: 100 };
+        const isSelected = zId === selectedZoneId;
+        const isHovered = zId === hoveredZoneId;
         const hasIssues = st.openCnt > 0;
-        const isDimmed =
+
+        const levelMismatch =
+          (currentLevel === 'level0' && meta.floorGroup !== 'level0') ||
+          (currentLevel === 'level1' && meta.floorGroup !== 'level1');
+
+        const filterDimmed =
           (currentFilter === 'issues' && !hasIssues) ||
           (currentFilter === 'clean' && hasIssues);
+
+        const isDimmed = levelMismatch || filterDimmed;
 
         let targetColorHex = entry.baseColor;
         let edgeHex = 0x94a3b8;
@@ -603,15 +535,11 @@
         }
 
         entry.padMat.color.setHex(targetColorHex);
-        entry.padMat.opacity = isDimmed ? 0.28 : 0.95;
+        entry.padMat.opacity = isDimmed ? 0.25 : 0.96;
         entry.padEdgeMat.color.setHex(edgeHex);
 
-        // Update floating HTML pill badge
-        const lbl = labelDomMap.get(key);
+        const lbl = labelDomMap.get(zId);
         if (lbl) {
-          const isVisibleLevel =
-            currentLevel === 'both' || meta.level === currentLevel;
-          lbl.style.display = isVisibleLevel ? 'inline-flex' : 'none';
           lbl.classList.toggle('is-selected', isSelected);
           lbl.classList.toggle('is-dimmed', isDimmed);
 
@@ -634,31 +562,25 @@
       });
     }
 
-    // Build floating HTML labels
-    AREAS_3D.forEach((areaMeta) => {
+    // Build floating HTML labels for all 7 canonical zones
+    ZONES_3D.forEach((zoneMeta) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'map3d-label';
       btn.innerHTML = `
         <span class="map3d-dot w-2 h-2 rounded-full shrink-0" style="background-color:#10B981;"></span>
-        <span>${escapeHtml(areaMeta.shortLabel)}</span>
+        <span>${escapeHtml(zoneMeta.shortLabel)}</span>
         <span class="map3d-count font-mono text-[9.5px] font-bold px-1.5 py-0.5 rounded-full">0</span>
       `;
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        selectArea(areaMeta.key, true);
+        selectZone(zoneMeta.zoneId, true);
       });
       labelsLayer.appendChild(btn);
-      labelDomMap.set(areaMeta.key, btn);
+      labelDomMap.set(zoneMeta.zoneId, btn);
     });
 
-    function flyToArea(areaMeta) {
-      if (!areaMeta) return;
-      const yBonus = currentLevel === 'both' && areaMeta.level === 'level1' ? 6.2 : 0;
-      const tx = areaMeta.focus[0];
-      const ty = areaMeta.focus[1] + yBonus;
-      const tz = areaMeta.focus[2];
-
+    function flyToTarget(tx, ty, tz, toPhi = 0.86, toRadius = 22) {
       flyAnim = {
         startTime: performance.now(),
         duration: 620,
@@ -667,23 +589,24 @@
         fromRadius: camState.goalRadius,
         fromTarget: camState.goalTarget.clone(),
         toTheta: camState.goalTheta,
-        toPhi: 0.86,
-        toRadius: Math.max(12, Math.min(26, areaMeta.radius || 20)),
+        toPhi,
+        toRadius,
         toTarget: new THREE.Vector3(tx, ty, tz)
       };
     }
 
-    function selectArea(areaKey, shouldFly = true) {
-      const meta = AREAS_3D.find((a) => a.key === areaKey);
+    function selectZone(zoneId, shouldFly = true) {
+      const meta = ZONES_3D.find((z) => z.zoneId === zoneId);
       if (!meta) return;
-      selectedAreaKey = areaKey;
+      selectedZoneId = zoneId;
       updateVisualMaterials(zoneStatusCache, currentFilter);
-      if (shouldFly) flyToArea(meta);
-      if (onSelectArea) onSelectArea(meta);
+      if (shouldFly) {
+        flyToTarget(meta.focus[0], meta.focus[1], meta.focus[2], 0.86, Math.max(13, Math.min(25, meta.radius || 20)));
+      }
+      if (onSelectZone) onSelectZone(meta);
     }
 
     function resetCamera(preset = 'iso') {
-      const centerY = currentLevel === 'both' ? 3.5 : 0.8;
       if (preset === 'top') {
         flyAnim = {
           startTime: performance.now(),
@@ -694,8 +617,8 @@
           fromTarget: camState.goalTarget.clone(),
           toTheta: 0,
           toPhi: 0.24,
-          toRadius: 44,
-          toTarget: new THREE.Vector3(0, centerY, 1.0)
+          toRadius: 46,
+          toTarget: new THREE.Vector3(0, 0.8, 0.5)
         };
       } else {
         flyAnim = {
@@ -707,8 +630,8 @@
           fromTarget: camState.goalTarget.clone(),
           toTheta: 0.62,
           toPhi: 0.92,
-          toRadius: currentLevel === 'both' ? 46 : 42,
-          toTarget: new THREE.Vector3(0, centerY, 1.5)
+          toRadius: 44,
+          toTarget: new THREE.Vector3(0, 0.8, 0.5)
         };
       }
     }
@@ -718,26 +641,24 @@
       camState.goalRadius = Math.max(10, Math.min(64, camState.goalRadius + delta));
     }
 
-    // =========================================================================
-    // POINTER & TOUCH INTERACTION (ORBIT, PAN, PINCH-ZOOM, CLICK RAYCAST)
-    // =========================================================================
+    // Pointer & Touch Interaction (360° Orbit, Pan, Pinch-Zoom, Click Raycast)
     const raycaster = new THREE.Raycaster();
     const mouseNdc = new THREE.Vector2();
-    let pointerMode = null; // 'orbit' | 'pan' | 'pinch'
+    let pointerMode = null;
     let dragStart = { x: 0, y: 0, moved: 0 };
     let lastPt = { x: 0, y: 0 };
     let pinchStartDist = 0;
     let pinchStartRadius = camState.goalRadius;
 
-    function showHoverTooltip(e, areaMeta) {
-      const st = (zoneStatusCache && zoneStatusCache[areaMeta.zoneId]) || { openCnt: 0, score: 100 };
+    function showHoverTooltip(e, zoneMeta) {
+      const st = (zoneStatusCache && zoneStatusCache[zoneMeta.zoneId]) || { openCnt: 0, score: 100 };
       tooltipEl.innerHTML = `
-        <div class="text-xs font-bold text-[#0F172A]">${escapeHtml(areaMeta.title)}</div>
+        <div class="text-xs font-bold text-[#0F172A]">${escapeHtml(zoneMeta.title)}</div>
         <div class="text-[11px] text-[#475569] mt-0.5">
           Zgodność: <strong class="font-mono text-[#0F172A]">${st.score}%</strong> •
           Otwarte niezg.: <strong class="font-mono ${st.openCnt > 0 ? 'text-[#DC2626]' : 'text-[#059669]'}">${st.openCnt}</strong>
         </div>
-        <div class="text-[10px] text-[#3B82F6] mt-0.5 font-semibold">Kliknij, aby otworzyć i przybliżyć</div>
+        <div class="text-[10px] text-[#3B82F6] mt-0.5 font-semibold">Kliknij, aby przybliżyć i otworzyć szczegóły</div>
       `;
       tooltipEl.style.left = `${Math.min(window.innerWidth - 250, e.clientX + 14)}px`;
       tooltipEl.style.top = `${Math.max(10, e.clientY - 12)}px`;
@@ -748,7 +669,7 @@
       tooltipEl.classList.add('hidden');
     }
 
-    function pickAreaAtClient(clientX, clientY) {
+    function pickZoneAtClient(clientX, clientY) {
       const rect = renderer.domElement.getBoundingClientRect();
       mouseNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
       mouseNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
@@ -756,17 +677,8 @@
       const hits = raycaster.intersectObjects(interactiveMeshes, false);
       for (let i = 0; i < hits.length; i++) {
         const obj = hits[i].object;
-        if (!obj.visible) continue;
-        // Skip hidden level meshes
-        let p = obj;
-        let hidden = false;
-        while (p) {
-          if (p.visible === false) { hidden = true; break; }
-          p = p.parent;
-        }
-        if (hidden) continue;
-        if (obj.userData && obj.userData.areaKey) {
-          return AREAS_3D.find((a) => a.key === obj.userData.areaKey) || null;
+        if (obj.userData && obj.userData.zoneId) {
+          return ZONES_3D.find((z) => z.zoneId === obj.userData.zoneId) || null;
         }
       }
       return null;
@@ -797,22 +709,21 @@
           const right = new THREE.Vector3(Math.cos(camState.theta), 0, -Math.sin(camState.theta));
           camState.goalTarget.addScaledVector(right, -dx * panScale);
           camState.goalTarget.addScaledVector(forward, dy * panScale);
-          camState.goalTarget.x = Math.max(-32, Math.min(32, camState.goalTarget.x));
-          camState.goalTarget.z = Math.max(-24, Math.min(24, camState.goalTarget.z));
+          camState.goalTarget.x = Math.max(-30, Math.min(30, camState.goalTarget.x));
+          camState.goalTarget.z = Math.max(-22, Math.min(22, camState.goalTarget.z));
         }
         hideHoverTooltip();
         return;
       }
 
-      // Hover raycast
-      const hitArea = pickAreaAtClient(e.clientX, e.clientY);
-      const nextKey = hitArea ? hitArea.key : null;
-      if (nextKey !== hoveredAreaKey) {
-        hoveredAreaKey = nextKey;
+      const hitZone = pickZoneAtClient(e.clientX, e.clientY);
+      const nextId = hitZone ? hitZone.zoneId : null;
+      if (nextId !== hoveredZoneId) {
+        hoveredZoneId = nextId;
         updateVisualMaterials(zoneStatusCache, currentFilter);
       }
-      canvasWrap.classList.toggle('is-hovering', Boolean(hitArea));
-      if (hitArea) showHoverTooltip(e, hitArea);
+      canvasWrap.classList.toggle('is-hovering', Boolean(hitZone));
+      if (hitZone) showHoverTooltip(e, hitZone);
       else hideHoverTooltip();
     };
 
@@ -822,13 +733,13 @@
       pointerMode = null;
       canvasWrap.classList.remove('is-grabbing');
       if (!wasDrag && mode === 'orbit') {
-        const hitArea = pickAreaAtClient(e.clientX, e.clientY);
-        if (hitArea) selectArea(hitArea.key, true);
+        const hitZone = pickZoneAtClient(e.clientX, e.clientY);
+        if (hitZone) selectZone(hitZone.zoneId, true);
       }
     };
 
     const onMouseLeave = () => {
-      hoveredAreaKey = null;
+      hoveredZoneId = null;
       canvasWrap.classList.remove('is-hovering');
       hideHoverTooltip();
     };
@@ -840,7 +751,6 @@
       camState.goalRadius = Math.max(10, Math.min(64, camState.goalRadius * factor));
     };
 
-    // Touch support (1 finger orbit, 2 finger pan + pinch zoom)
     const onTouchStart = (e) => {
       flyAnim = null;
       if (e.touches.length === 1) {
@@ -894,8 +804,8 @@
         const wasTap = dragStart.moved < 8 && pointerMode === 'orbit';
         pointerMode = null;
         if (wasTap) {
-          const hitArea = pickAreaAtClient(lastPt.x, lastPt.y);
-          if (hitArea) selectArea(hitArea.key, true);
+          const hitZone = pickZoneAtClient(lastPt.x, lastPt.y);
+          if (hitZone) selectZone(hitZone.zoneId, true);
         }
       }
     };
@@ -910,7 +820,6 @@
     canvasWrap.addEventListener('touchmove', onTouchMove, { passive: false });
     canvasWrap.addEventListener('touchend', onTouchEnd);
 
-    // Resize Handling
     function handleResize() {
       const w = Math.max(320, viewportEl.clientWidth || 720);
       const h = Math.max(320, viewportEl.clientHeight || 560);
@@ -926,7 +835,6 @@
     }
     window.addEventListener('resize', handleResize);
 
-    // Animation Loop
     let rafId = null;
     const tempVec = new THREE.Vector3();
 
@@ -944,7 +852,6 @@
         if (p >= 1) flyAnim = null;
       }
 
-      // Smooth damping
       camState.theta += (camState.goalTheta - camState.theta) * 0.16;
       camState.phi += (camState.goalPhi - camState.phi) * 0.16;
       camState.radius += (camState.goalRadius - camState.radius) * 0.16;
@@ -960,12 +867,11 @@
 
       renderer.render(scene, camera);
 
-      // Project floating 3D->2D pill labels cleanly
       const vw = viewportEl.clientWidth || 720;
       const vh = viewportEl.clientHeight || 560;
-      areaMeshGroups.forEach((entry, key) => {
-        const lbl = labelDomMap.get(key);
-        if (!lbl || lbl.style.display === 'none') return;
+      zoneEntries.forEach((entry, zId) => {
+        const lbl = labelDomMap.get(zId);
+        if (!lbl) return;
         entry.anchor.getWorldPosition(tempVec);
         tempVec.project(camera);
         if (tempVec.z > 1) {
@@ -984,8 +890,6 @@
       });
     }
 
-    // Initial setup
-    applyLevelVisibility();
     if (getStatusForZone) updateVisualMaterials(getStatusForZone(), 'all');
     animate();
 
@@ -1011,12 +915,17 @@
 
     return {
       setLevel(nextLevel) {
-        currentLevel = nextLevel;
-        applyLevelVisibility();
+        currentLevel = nextLevel || 'all';
         updateVisualMaterials(zoneStatusCache, currentFilter);
-        resetCamera('iso');
+        if (currentLevel === 'level0') {
+          flyToTarget(0, 1.0, 6.2, 0.9, 34);
+        } else if (currentLevel === 'level1') {
+          flyToTarget(0, 1.4, -6.5, 0.88, 34);
+        } else {
+          resetCamera('iso');
+        }
       },
-      selectArea,
+      selectZone,
       updateStatuses(statusesByZone, filterMode) {
         updateVisualMaterials(statusesByZone, filterMode);
       },
@@ -1029,7 +938,7 @@
   }
 
   window.FlyAuTerminal3D = {
-    AREAS_3D,
+    ZONES_3D,
     createMaquette
   };
 })();
