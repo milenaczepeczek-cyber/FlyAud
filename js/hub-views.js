@@ -16,6 +16,73 @@
   let zoneHubFilter = { status: 'all', deptId: 'all' }; // status: 'all' | 'perfect' | 'open'
   let deptHubFilter = { status: 'all', zoneId: 'all' }; // status: 'all' | 'perfect' | 'open'
   let kaizenFormOpen = false;
+  let zoneMiniPlaceOpen = false;
+  let zoneMiniPickedPoint = null;
+  let deptMiniMapZoneId = null;
+
+  function buildZoneMiniMapPins(zoneId, opts = {}) {
+    const { deptId = null, records = [], kaizenIdeas = [], capaList = [] } = opts;
+    const capaById = new Map((capaList || []).map((c) => [c.id, c]));
+    const pins = [];
+
+    (records || [])
+      .filter((r) => r.zoneId === zoneId && (!deptId || r.dept.id === deptId))
+      .slice(0, 8)
+      .forEach((r) => {
+        const recId = r.id || `${r.zoneId}-${r.dept.id}`;
+        const rawCapa = r.capaId ? capaById.get(r.capaId) : capaById.get(r.id);
+        const pos = rawCapa && rawCapa.miniPos ? rawCapa.miniPos : {};
+        pins.push({
+          id: `pin-rec-${recId}`,
+          kind: r.isOpen ? 'open' : 'ok',
+          label: r.title,
+          shortLabel: r.isOpen ? r.dept.shortName : `${r.dept.shortName} 100%`,
+          sublabel: r.location || (r.isOpen ? `Brak -${r.weightPct}%` : 'Standard utrzymany'),
+          deptName: r.dept.shortName,
+          recordId: recId,
+          kaizenId: null,
+          x: pos.x,
+          z: pos.z
+        });
+      });
+
+    (kaizenIdeas || [])
+      .filter((k) => k.zoneId === zoneId && (!deptId || k.deptId === deptId))
+      .slice(0, 5)
+      .forEach((k) => {
+        pins.push({
+          id: `pin-kz-${k.id}`,
+          kind: 'kaizen',
+          label: k.title,
+          shortLabel: 'Kaizen',
+          sublabel: `Usprawnienie • ${Number(k.votes || 0)} głosów`,
+          deptName: 'Kaizen',
+          recordId: null,
+          kaizenId: k.id,
+          x: k.miniPos ? k.miniPos.x : undefined,
+          z: k.miniPos ? k.miniPos.z : undefined
+        });
+      });
+
+    return pins;
+  }
+
+  function scrollToAndHighlightRecord(container, pin) {
+    if (!container || !pin) return;
+    container.querySelectorAll('.record-focus-ring').forEach((el) => el.classList.remove('record-focus-ring'));
+    let targetEl = null;
+    if (pin.recordId) {
+      targetEl = container.querySelector(`[data-hub-record-id="${CSS.escape(String(pin.recordId))}"]`);
+    }
+    if (!targetEl && pin.kaizenId) {
+      targetEl = container.querySelector(`[data-kaizen-card-id="${CSS.escape(String(pin.kaizenId))}"]`);
+    }
+    if (targetEl) {
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      targetEl.classList.add('record-focus-ring');
+      setTimeout(() => targetEl && targetEl.classList.remove('record-focus-ring'), 2600);
+    }
+  }
 
   function wireMultiDonutInteractions(rootEl, onSegmentClick) {
     const setHoverState = (el, active) => {
@@ -150,8 +217,9 @@
           .map((item) => {
             const hasBefore = Boolean(item.beforePhoto);
             const hasAfter = Boolean(item.afterPhoto);
+            const recId = item.id || `${item.zoneId}-${item.dept.id}`;
             return `
-              <div class="deficiency-row p-4 space-y-3">
+              <div data-hub-record-id="${escapeHtml(recId)}" class="deficiency-row p-4 space-y-3">
                 <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
                   <div class="space-y-1.5 min-w-0 flex-1">
                     <div class="flex flex-wrap items-center gap-2">
@@ -255,8 +323,10 @@
   // 1. ZAKŁADKA "STREFY" — JEDEN CZYSTY WIDOK WYBRANEJ STREFY
   // =========================================================================
   function renderZonesHubView(container, ctx) {
+    window.FlyAuZoneMiniMap3D?.destroyActive?.();
     const ent = window.FlyAuEnterprise;
     const { zoneAnalytics, allDeficiencies } = ctx.computeZoneDeptAnalytics();
+    const { DEPARTMENTS_PALETTE } = window.FlyAuData;
 
     // Keep canonical 13 Airport Zones order first (Poziom 0: 8, Poziom 1: 5)
     const preferredOrder = [
@@ -369,9 +439,75 @@
             </div>
           </div>
 
-          <!-- Multi-segment Donut + Clickable Department Results Grid -->
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-            <div class="lg:col-span-4 flex flex-col items-center justify-center p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+          <!-- Interactive Cutaway <ZoneMiniMap3D /> + Multi-segment KPI Donut -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <!-- Left 7 Cols: Close-Up Cutaway 3D Mini-Map of Selected Zone -->
+            <div class="lg:col-span-7 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2 text-[11px] text-[#475569]">
+                  <span class="font-bold text-[#0F172A]">Widok 3D strefy (Cutaway):</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#10B981]"></span> 100%</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#3B82F6]"></span> Kaizen</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#F59E0B]"></span> Do poprawy</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    id="zh-toggle-place-3d"
+                    class="${zoneMiniPlaceOpen ? 'btn-primary-flat' : 'btn-action-outline'} px-2.5 py-1 rounded-lg text-[11px]"
+                  >
+                    ${zoneMiniPlaceOpen ? '✕ Anuluj wskazywanie 3D' : '+ Dodaj uwagę na modelu 3D'}
+                  </button>
+                </div>
+              </div>
+
+              <div class="relative">
+                <div id="zh-minimap-3d" class="zone-minimap-stage"></div>
+                <div class="absolute top-2.5 right-2.5 z-20 flex items-center gap-1">
+                  <button type="button" id="zh-mm-zoom-in" title="Przybliż" class="map3d-hud-btn w-7 h-7 rounded-lg text-xs flex items-center justify-center">+</button>
+                  <button type="button" id="zh-mm-zoom-out" title="Oddal" class="map3d-hud-btn w-7 h-7 rounded-lg text-xs flex items-center justify-center">−</button>
+                  <button type="button" id="zh-mm-reset" title="Resetuj widok" class="map3d-hud-btn px-2 py-1 rounded-lg text-[10.5px]">↺</button>
+                </div>
+                <div class="absolute bottom-2 left-2.5 z-20 pointer-events-none px-2 py-0.5 rounded-md bg-white/90 border border-[#E2E8F0] text-[10px] text-[#475569]">
+                  ${zoneMiniPlaceOpen ? '🎯 Kliknij miejsce na podłodze 3D, aby przypiąć uwagę' : '🖱 Obracaj 360° • Zoom scrollem • Kliknij pinezkę / stanowisko'}
+                </div>
+              </div>
+
+              ${
+                zoneMiniPlaceOpen
+                  ? `
+                    <form id="zh-mini-issue-form" class="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#BFDBFE] space-y-2.5">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-[#0F172A]">Nowa uwaga w strefie „${escapeHtml(zone.shortName)}”</span>
+                        <span id="zh-mm-picked-station" class="text-[10.5px] font-mono text-[#2563EB]">
+                          ${zoneMiniPickedPoint ? `Wybrane stanowisko: ${escapeHtml(zoneMiniPickedPoint.nearestStationLabel)}` : 'Kliknij na podłogę 3D powyżej (opcjonalnie)'}
+                        </span>
+                      </div>
+                      <input id="zh-mm-title" type="text" required placeholder="Opis niezgodności lub uwagi terenowej *" class="w-full px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs" />
+                      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input id="zh-mm-loc" type="text" value="${escapeHtml(zoneMiniPickedPoint ? zoneMiniPickedPoint.nearestStationLabel : zone.shortName)}" placeholder="Stanowisko / Miejsce" class="px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs" />
+                        <select id="zh-mm-dept" required class="px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs font-semibold">
+                          <option value="">— Wybierz dział z pełnej listy —</option>
+                          ${DEPARTMENTS_PALETTE.map((dp) => `<option value="${dp.id}">${escapeHtml(dp.name)}</option>`).join('')}
+                        </select>
+                        <select id="zh-mm-prio" class="px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs font-semibold">
+                          <option value="critical">Krytyczny (−16%)</option>
+                          <option value="high" selected>Pilny (−12%)</option>
+                          <option value="normal">Standard (−8%)</option>
+                        </select>
+                      </div>
+                      <input id="zh-mm-rem" type="text" placeholder="Zalecenie naprawcze (Co poprawić i jak)" class="w-full px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs" />
+                      <div class="flex justify-end gap-2">
+                        <button type="submit" class="btn-primary-flat px-4 py-1.5 rounded-lg text-xs">💾 Zapisz pinezkę 3D i przelicz KPI</button>
+                      </div>
+                    </form>
+                  `
+                  : ''
+              }
+            </div>
+
+            <!-- Right 5 Cols: Multi-segment KPI Donut -->
+            <div class="lg:col-span-5 flex flex-col items-center justify-center p-5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
               ${
                 ent
                   ? ent.renderMultiSegmentDonut({
@@ -380,16 +516,18 @@
                       zoneName: zone.shortName,
                       overallScore: activeZA.overallScore,
                       segments: activeZA.segments.map((s) => ({ ...s, segKey: s.deptId, zoneId: zone.id, zoneName: zone.shortName })),
-                      size: 184
+                      size: 196
                     })
                   : `<span class="font-mono text-2xl font-bold">${activeZA.overallScore}%</span>`
               }
-              <p class="text-[11px] text-[#64748B] text-center mt-2">
-                Najedź na segment, aby zobaczyć wynik działu, lub kliknij poniżej, by przefiltrować listę.
+              <p class="text-[11px] text-[#64748B] text-center mt-3">
+                Najedź na segment, aby zobaczyć wynik działu, lub kliknij poniżej, by przefiltrować punkty i pinezki 3D.
               </p>
             </div>
+          </div>
 
-            <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <!-- Clickable Department Results Strip (All Departments) -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2 border-t border-[#E2E8F0]">
               ${activeZA.segments
                 .map((seg) => {
                   const isActive = zoneHubFilter.deptId === seg.deptId;
@@ -426,7 +564,6 @@
                   `;
                 })
                 .join('')}
-            </div>
           </div>
         </section>
 
@@ -492,6 +629,92 @@
       }
     });
 
+    // Mount <ZoneMiniMap3D /> for selected zone
+    const zhMiniVp = document.getElementById('zh-minimap-3d');
+    let zhMiniCtrl = null;
+    if (zhMiniVp && window.FlyAuZoneMiniMap3D) {
+      const zhPins = buildZoneMiniMapPins(zone.id, {
+        deptId: zoneHubFilter.deptId !== 'all' ? zoneHubFilter.deptId : null,
+        records: zoneRecordsAll,
+        kaizenIdeas: ctx.state.kaizenIdeas || [],
+        capaList: ctx.state.capa || []
+      });
+      zhMiniCtrl = window.FlyAuZoneMiniMap3D.mount({
+        viewportEl: zhMiniVp,
+        zoneId: zone.id,
+        zoneName: zone.name,
+        pins: zhPins,
+        allowAddPin: true,
+        onSelectPin: (pin) => {
+          scrollToAndHighlightRecord(container, pin);
+        },
+        onPickFloorPoint: (pt) => {
+          zoneMiniPickedPoint = pt;
+          const badge = document.getElementById('zh-mm-picked-station');
+          const locInp = document.getElementById('zh-mm-loc');
+          if (badge) badge.textContent = `Wybrano 3D: ${pt.nearestStationLabel}`;
+          if (locInp) locInp.value = pt.nearestStationLabel;
+        }
+      });
+      if (zhMiniCtrl && zoneMiniPlaceOpen) zhMiniCtrl.setPlacementMode(true);
+    }
+
+    document.getElementById('zh-mm-zoom-in')?.addEventListener('click', () => zhMiniCtrl?.zoomIn());
+    document.getElementById('zh-mm-zoom-out')?.addEventListener('click', () => zhMiniCtrl?.zoomOut());
+    document.getElementById('zh-mm-reset')?.addEventListener('click', () => zhMiniCtrl?.resetView());
+
+    document.getElementById('zh-toggle-place-3d')?.addEventListener('click', () => {
+      zoneMiniPlaceOpen = !zoneMiniPlaceOpen;
+      if (!zoneMiniPlaceOpen) zoneMiniPickedPoint = null;
+      renderZonesHubView(container, ctx);
+    });
+
+    document.getElementById('zh-mini-issue-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const title = (document.getElementById('zh-mm-title')?.value || '').trim();
+      const location = (document.getElementById('zh-mm-loc')?.value || '').trim() || zone.shortName;
+      const deptId = document.getElementById('zh-mm-dept')?.value || '';
+      const priority = document.getElementById('zh-mm-prio')?.value || 'high';
+      const remediation = (document.getElementById('zh-mm-rem')?.value || '').trim() || `Usunąć niezgodność w strefie ${zone.shortName}.`;
+      if (!title || !deptId) {
+        ctx.showToast(!deptId ? 'Wybierz dział odpowiedzialny z pełnej listy.' : 'Wpisz opis uwagi.', 'error');
+        return;
+      }
+      const chosenDept = DEPARTMENTS_PALETTE.find((d) => d.id === deptId);
+      const weightPct = priority === 'critical' ? 16 : priority === 'high' ? 12 : 8;
+      const nextId = `CAPA-GDN-${String(105 + ctx.state.capa.length).padStart(3, '0')}`;
+      const curUser = window.FlyAuAuth ? window.FlyAuAuth.getCurrentUser() : null;
+      const beforePhoto = ctx.createSimulatedEvidencePhoto
+        ? ctx.createSimulatedEvidencePhoto(title, location, chosenDept ? chosenDept.shortName : 'OPS', 'before')
+        : '';
+      ctx.state.capa.unshift({
+        id: nextId,
+        zoneId: zone.id,
+        deptId,
+        weightPct,
+        category: chosenDept ? chosenDept.shortName : 'OPS',
+        priority,
+        title,
+        remediation,
+        owner: zone.defaultManager || 'Kierownik Strefy',
+        department: chosenDept ? chosenDept.name : (curUser ? curUser.department : 'Operacje Terminalowe'),
+        createdBy: curUser ? curUser.fullName : 'Audytor Terenowy',
+        location,
+        dueDate: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10),
+        auditRef: null,
+        status: 'open',
+        beforePhoto,
+        afterPhoto: '',
+        miniPos: zoneMiniPickedPoint ? { x: zoneMiniPickedPoint.x, z: zoneMiniPickedPoint.z } : undefined
+      });
+      zoneMiniPlaceOpen = false;
+      zoneMiniPickedPoint = null;
+      ctx.saveState();
+      if (ctx.renderSidebar) ctx.renderSidebar();
+      renderZonesHubView(container, ctx);
+      ctx.showToast(`Dodano ${nextId} bezpośrednio na modelu 3D strefy ${zone.shortName}.`);
+    });
+
     if (ent && ent.animateStatisticsIn) ent.animateStatisticsIn(container);
   }
 
@@ -499,6 +722,7 @@
   // 2. ZAKŁADKA "DZIAŁY" — DEDYKOWANY PROFIL DZIAŁU, ZESPÓŁ, SOP & TABLICA KAIZEN
   // =========================================================================
   function renderDepartmentsHubView(container, ctx) {
+    window.FlyAuZoneMiniMap3D?.destroyActive?.();
     const ent = window.FlyAuEnterprise;
     const { deptAnalytics, allDeficiencies } = ctx.computeZoneDeptAnalytics();
     const { DEPARTMENTS_PALETTE, DEPARTMENT_PROFILES, resolveTemplateForZoneAndDept, inferDeptIdFromAuditOrCapa } = window.FlyAuData;
@@ -573,6 +797,24 @@
     });
 
     const curUser = window.FlyAuAuth ? window.FlyAuAuth.getCurrentUser() : null;
+
+    if (deptHubFilter.zoneId !== 'all' && ctx.zones.some((z) => z.id === deptHubFilter.zoneId)) {
+      deptMiniMapZoneId = deptHubFilter.zoneId;
+    } else if (!deptMiniMapZoneId || !ctx.zones.some((z) => z.id === deptMiniMapZoneId)) {
+      const preferredZone = activeDA.segments[0]?.zoneId || ctx.zones[0]?.id;
+      deptMiniMapZoneId = preferredZone;
+    }
+    const activeMiniZone = ctx.getZone(deptMiniMapZoneId);
+    const activeMiniSeg = activeDA.segments.find((s) => s.zoneId === activeMiniZone.id) || activeDA.segments[0];
+    const deptMiniPins = buildZoneMiniMapPins(activeMiniZone.id, {
+      deptId: dept.id,
+      records: deptRecordsAll,
+      kaizenIdeas: deptIdeas,
+      capaList: ctx.state.capa || []
+    });
+    const miniOkCnt = deptMiniPins.filter((p) => p.kind === 'ok').length;
+    const miniKzCnt = deptMiniPins.filter((p) => p.kind === 'kaizen').length;
+    const miniOpenCnt = deptMiniPins.filter((p) => p.kind === 'open').length;
 
     container.innerHTML = `
       <div class="animate-view space-y-6">
@@ -717,6 +959,91 @@
           </div>
         </section>
 
+        <!-- 2. PODGLĄD 3D STREFY W KONTEKŚCIE DZIAŁU -->
+        <section class="exec-card p-5 sm:p-6 space-y-4">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div>
+              <span class="text-[10px] font-mono font-semibold uppercase tracking-wider" style="color:${dept.color};">CUTAWAY 3D • KONTEKST: ${escapeHtml(dept.name)}</span>
+              <h3 class="text-base sm:text-lg font-bold text-[#0F172A]">Podgląd 3D Strefy: ${escapeHtml(activeMiniZone.shortName)}</h3>
+              <p class="text-xs text-[#64748B]">Pinezki i podświetlenia stanowisk są automatycznie przefiltrowane wyłącznie dla działu ${escapeHtml(dept.shortName)}.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-[11px] text-[#475569]">
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#10B981]"></span> 100% Zgodność (${miniOkCnt})</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#3B82F6]"></span> Kaizen (${miniKzCnt})</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#F59E0B]"></span> Do poprawy (${miniOpenCnt})</span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5">
+            ${activeDA.segments
+              .map((seg) => {
+                const isSel = seg.zoneId === activeMiniZone.id;
+                return `
+                  <button
+                    type="button"
+                    data-dh-mini-zone="${seg.zoneId}"
+                    class="px-2.5 py-1 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                      isSel ? 'text-[#0F172A]' : 'bg-white border-[#E2E8F0] text-[#475569] hover:border-[#93C5FD]'
+                    }"
+                    style="${isSel ? `background-color:${dept.softBg}; border-color:${dept.color};` : ''}"
+                  >
+                    <span class="truncate">${escapeHtml(seg.shortName)}</span>
+                    <span class="font-mono text-[10px] font-bold" style="color:${seg.score === 100 ? '#047857' : seg.textColor};">${seg.score}%</span>
+                  </button>
+                `;
+              })
+              .join('')}
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <div class="lg:col-span-8 relative">
+              <div id="dh-minimap-3d" class="zone-minimap-stage"></div>
+              <div class="absolute top-2.5 right-2.5 z-20 flex items-center gap-1">
+                <button type="button" id="dh-mm-zoom-in" title="Przybliż" class="map3d-hud-btn w-7 h-7 rounded-lg text-xs flex items-center justify-center">+</button>
+                <button type="button" id="dh-mm-zoom-out" title="Oddal" class="map3d-hud-btn w-7 h-7 rounded-lg text-xs flex items-center justify-center">−</button>
+                <button type="button" id="dh-mm-reset" title="Resetuj widok" class="map3d-hud-btn px-2 py-1 rounded-lg text-[10.5px]">↺</button>
+              </div>
+              <div class="absolute bottom-2 left-2.5 z-20 pointer-events-none px-2 py-0.5 rounded-md bg-white/90 border border-[#E2E8F0] text-[10px] text-[#475569]">
+                🖱 Obracaj 360° • Zoom • Kliknij pinezkę 3D, aby przewinąć do punktu
+              </div>
+            </div>
+
+            <div class="lg:col-span-4 p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex flex-col justify-between gap-4">
+              <div class="space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-[#0F172A]">${escapeHtml(activeMiniZone.shortName)}</span>
+                  <span class="font-mono text-sm font-bold px-2 py-0.5 rounded-full ${activeMiniSeg && activeMiniSeg.score === 100 ? 'status-ok' : 'status-info'}">${activeMiniSeg ? activeMiniSeg.score : 100}%</span>
+                </div>
+                <p class="text-xs text-[#475569]">${escapeHtml(activeMiniZone.description)}</p>
+                <div class="grid grid-cols-3 gap-2 text-center pt-1">
+                  <div class="p-2 rounded-lg bg-white border border-[#E2E8F0]">
+                    <span class="font-mono text-sm font-bold text-[#047857] block">${miniOkCnt}</span>
+                    <span class="text-[10px] text-[#64748B]">100% Std</span>
+                  </div>
+                  <div class="p-2 rounded-lg bg-white border border-[#E2E8F0]">
+                    <span class="font-mono text-sm font-bold text-[#2563EB] block">${miniKzCnt}</span>
+                    <span class="text-[10px] text-[#64748B]">Kaizen</span>
+                  </div>
+                  <div class="p-2 rounded-lg bg-white border border-[#E2E8F0]">
+                    <span class="font-mono text-sm font-bold text-[#B45309] block">${miniOpenCnt}</span>
+                    <span class="text-[10px] text-[#64748B]">Uwagi</span>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                data-hub-start-audit
+                data-zone-id="${activeMiniZone.id}"
+                data-dept-id="${dept.id}"
+                class="btn-primary-flat w-full px-4 py-2.5 rounded-xl text-xs"
+              >
+                ✈ Rozpocznij audyt (${escapeHtml(activeMiniZone.shortName)})
+              </button>
+            </div>
+          </div>
+        </section>
+
         <!-- 3. RZECZY DZIAŁOWE: SOP + SZABLONY | TABLICA USPRAWNIEŃ KAIZEN -->
         <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <!-- Left: SOPs & Checklists -->
@@ -823,7 +1150,7 @@
                             ? { cls: 'status-warn', label: 'W analizie' }
                             : { cls: 'status-info', label: 'Nowy pomysł' };
                         return `
-                          <div class="p-3.5 rounded-xl bg-white border border-[#E2E8F0] hover:border-[#93C5FD] transition-colors flex items-start justify-between gap-3">
+                          <div data-kaizen-card-id="${escapeHtml(idea.id)}" class="p-3.5 rounded-xl bg-white border border-[#E2E8F0] hover:border-[#93C5FD] transition-colors flex items-start justify-between gap-3">
                             <div class="space-y-1 min-w-0 flex-1">
                               <div class="flex flex-wrap items-center gap-2">
                                 <span class="px-2 py-0.5 rounded-md bg-[#F1F5F9] border border-[#E2E8F0] text-[10px] font-bold text-[#0F172A]">${escapeHtml(z ? z.shortName : 'GDN')}</span>
@@ -995,6 +1322,7 @@
       const clickedZone = el.getAttribute('data-donut-zone') || 'all';
       deptHubFilter.zoneId = deptHubFilter.zoneId === clickedZone ? 'all' : clickedZone;
       deptHubFilter.status = 'all';
+      if (clickedZone !== 'all') deptMiniMapZoneId = clickedZone;
       renderDepartmentsHubView(container, ctx);
       const sec = document.getElementById('dept-hub-records');
       if (sec) {
@@ -1002,6 +1330,33 @@
         sec.classList.add('highlight-flash');
       }
     });
+
+    container.querySelectorAll('[data-dh-mini-zone]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        deptMiniMapZoneId = btn.getAttribute('data-dh-mini-zone');
+        deptHubFilter.zoneId = deptMiniMapZoneId;
+        renderDepartmentsHubView(container, ctx);
+      });
+    });
+
+    const dhMiniVp = document.getElementById('dh-minimap-3d');
+    let dhMiniCtrl = null;
+    if (dhMiniVp && window.FlyAuZoneMiniMap3D) {
+      dhMiniCtrl = window.FlyAuZoneMiniMap3D.mount({
+        viewportEl: dhMiniVp,
+        zoneId: activeMiniZone.id,
+        zoneName: activeMiniZone.name,
+        pins: deptMiniPins,
+        allowAddPin: false,
+        onSelectPin: (pin) => {
+          scrollToAndHighlightRecord(container, pin);
+        }
+      });
+    }
+
+    document.getElementById('dh-mm-zoom-in')?.addEventListener('click', () => dhMiniCtrl?.zoomIn());
+    document.getElementById('dh-mm-zoom-out')?.addEventListener('click', () => dhMiniCtrl?.zoomOut());
+    document.getElementById('dh-mm-reset')?.addEventListener('click', () => dhMiniCtrl?.resetView());
 
     if (ent && ent.animateStatisticsIn) ent.animateStatisticsIn(container);
   }

@@ -1329,6 +1329,8 @@
       createSimulatedEvidencePhoto,
       compressImageFile,
       navigate,
+      renderSidebar,
+      createSimulatedEvidencePhoto,
       openAuditStudio,
       openAuditWizard: openNewAuditPickerModal,
       computeZoneStats,
@@ -1350,6 +1352,8 @@
       saveState,
       showToast,
       navigate,
+      renderSidebar,
+      createSimulatedEvidencePhoto,
       openAuditStudio,
       openAuditWizard: openNewAuditPickerModal,
       openAuthModal,
@@ -1463,6 +1467,7 @@
     hideFloatingOverlays();
     destroyCompareCharts();
     window.FlyAuEnterprise?.destroyMap3D?.();
+    window.FlyAuZoneMiniMap3D?.destroyActive?.();
     closeMobileSidebar();
     if (boardroomMode && view !== 'boardroom') {
       boardroomMode = false;
