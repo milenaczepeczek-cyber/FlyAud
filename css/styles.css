@@ -117,25 +117,26 @@ h4 {
   color: #3B82F6;
 }
 
-/* Click-to-Expand Sidebar Accordions (Obszary & Działy) */
-.sidebar-hover-group .sidebar-submenu {
+/* Click-to-Expand/Collapse Sidebar Accordions (Obszary & Działy) */
+.sidebar-accordion .sidebar-submenu {
   max-height: 0;
   opacity: 0;
   overflow: hidden;
-  transition: max-height 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, margin-top 0.2s ease;
+  pointer-events: none;
+  transition: max-height 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, margin-top 0.18s ease;
 }
 
-.sidebar-hover-group.is-open .sidebar-submenu {
-  max-height: 560px;
+.sidebar-accordion.is-open .sidebar-submenu {
   opacity: 1;
   margin-top: 4px;
+  pointer-events: auto;
 }
 
-.sidebar-hover-group .sidebar-chevron {
+.sidebar-accordion .sidebar-chevron {
   transition: transform 0.2s ease, color 0.14s ease;
 }
 
-.sidebar-hover-group.is-open .sidebar-chevron {
+.sidebar-accordion.is-open .sidebar-chevron {
   transform: rotate(90deg);
   color: #3B82F6;
 }

@@ -46,7 +46,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
   <!-- Custom Styles -->
-  <link rel="stylesheet" href="css/styles.css?v=20261209-13" />
+  <link rel="stylesheet" href="css/styles.css?v=20261209-14" />
 </head>
 <body class="bg-white text-fly-ink min-h-screen flex antialiased selection:bg-[#E0F2FE] selection:text-fly-ink">
 
@@ -120,7 +120,7 @@
               <span>Przegląd</span>
             </button>
           </li>
-          <li id="sidebar-group-zones" class="sidebar-hover-group">
+          <li id="sidebar-group-zones" class="sidebar-accordion">
             <button type="button" id="sidebar-zones-trigger" data-sidebar-group="zones" aria-expanded="false" title="Rozwiń lub zwiń listę obszarów" class="nav-item w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px]">
               <span class="flex items-center gap-2.5">
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
@@ -135,11 +135,11 @@
                 </svg>
               </span>
             </button>
-            <ul id="sidebar-zones-list" class="sidebar-submenu pl-2.5 ml-3.5 border-l border-[#E2E8F0] space-y-0.5">
+            <ul id="sidebar-zones-list" style="max-height:0px;opacity:0;margin-top:0px;pointer-events:none;" aria-hidden="true" class="sidebar-submenu pl-2.5 ml-3.5 border-l border-[#E2E8F0] space-y-0.5">
               <!-- Populated dynamically -->
             </ul>
           </li>
-          <li id="sidebar-group-depts" class="sidebar-hover-group">
+          <li id="sidebar-group-depts" class="sidebar-accordion">
             <button type="button" id="sidebar-depts-trigger" data-sidebar-group="depts" aria-expanded="false" title="Rozwiń lub zwiń listę działów" class="nav-item w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px]">
               <span class="flex items-center gap-2.5">
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
@@ -154,7 +154,7 @@
                 </svg>
               </span>
             </button>
-            <ul id="sidebar-depts-list" class="sidebar-submenu pl-2.5 ml-3.5 border-l border-[#E2E8F0] space-y-0.5">
+            <ul id="sidebar-depts-list" style="max-height:0px;opacity:0;margin-top:0px;pointer-events:none;" aria-hidden="true" class="sidebar-submenu pl-2.5 ml-3.5 border-l border-[#E2E8F0] space-y-0.5">
               <!-- Populated dynamically -->
             </ul>
           </li>
@@ -481,12 +481,12 @@
   <div id="toast-container" class="no-print fixed bottom-20 lg:bottom-6 right-6 z-[70] flex flex-col gap-2.5 pointer-events-none"></div>
 
   <!-- Scripts -->
-  <script src="js/data.js?v=20261209-13"></script>
-  <script src="js/pdf.js?v=20261209-13"></script>
-  <script src="js/field-tools.js?v=20261209-13"></script>
-  <script src="js/enterprise-views.js?v=20261209-13"></script>
-  <script src="js/hub-views.js?v=20261209-13"></script>
-  <script src="js/auth.js?v=20261209-13"></script>
-  <script src="js/app.js?v=20261209-13"></script>
+  <script src="js/data.js?v=20261209-14"></script>
+  <script src="js/pdf.js?v=20261209-14"></script>
+  <script src="js/field-tools.js?v=20261209-14"></script>
+  <script src="js/enterprise-views.js?v=20261209-14"></script>
+  <script src="js/hub-views.js?v=20261209-14"></script>
+  <script src="js/auth.js?v=20261209-14"></script>
+  <script src="js/app.js?v=20261209-14"></script>
 </body>
 </html>

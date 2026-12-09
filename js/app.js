@@ -46,6 +46,7 @@
   let planeSpinPaused = false;
   let calendarDeptFilter = 'all';
   let calPopoverHideTimer = null;
+  const sidebarAccordionState = { zones: false, depts: false };
 
   // Template & Zone Builder state
   let builderState = {
@@ -788,7 +789,28 @@
     };
   }
 
-  // ---------- Baby Blue Sidebar with Hover-Expand Strefy & Działy ----------
+  // ---------- Baby Blue Sidebar with Click-to-Expand/Collapse Obszary & Działy ----------
+  function applySidebarAccordionState() {
+    [
+      { key: 'zones', liId: 'sidebar-group-zones', btnId: 'sidebar-zones-trigger', listId: 'sidebar-zones-list' },
+      { key: 'depts', liId: 'sidebar-group-depts', btnId: 'sidebar-depts-trigger', listId: 'sidebar-depts-list' }
+    ].forEach(({ key, liId, btnId, listId }) => {
+      const isOpen = Boolean(sidebarAccordionState[key]);
+      const li = document.getElementById(liId);
+      const btn = document.getElementById(btnId);
+      const list = document.getElementById(listId);
+      if (li) li.classList.toggle('is-open', isOpen);
+      if (btn) btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      if (list) {
+        list.style.maxHeight = isOpen ? `${list.scrollHeight + 16}px` : '0px';
+        list.style.opacity = isOpen ? '1' : '0';
+        list.style.marginTop = isOpen ? '4px' : '0px';
+        list.style.pointerEvents = isOpen ? 'auto' : 'none';
+        list.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
+      }
+    });
+  }
+
   function renderSidebar() {
     const zonesListEl = document.getElementById('sidebar-zones-list');
     if (zonesListEl) {
@@ -891,6 +913,7 @@
     const deptsCnt = document.getElementById('nav-depts-count');
     if (deptsCnt) deptsCnt.textContent = String(DEPARTMENTS_PALETTE.length);
 
+    applySidebarAccordionState();
     renderSidebarUserCard();
   }
 
@@ -6092,10 +6115,12 @@
     document.addEventListener('click', async (e) => {
       const groupBtn = e.target.closest('[data-sidebar-group]');
       if (groupBtn) {
-        const groupLi = groupBtn.closest('.sidebar-hover-group');
-        if (groupLi) {
-          const isOpen = groupLi.classList.toggle('is-open');
-          groupBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        e.preventDefault();
+        const key = groupBtn.getAttribute('data-sidebar-group');
+        if (key && Object.prototype.hasOwnProperty.call(sidebarAccordionState, key)) {
+          sidebarAccordionState[key] = !sidebarAccordionState[key];
+          applySidebarAccordionState();
+          if (!sidebarAccordionState[key]) groupBtn.blur();
         }
         return;
       }
