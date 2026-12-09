@@ -6,12 +6,38 @@
 */
 
 (function () {
-  const STORAGE_KEY = 'flyau_epgd_state_v3';
-  const { buildSeedData, createSimulatedEvidencePhoto, FIVE_S_PILLARS, DEFAULT_ICON, getDefaultZones, getDefaultTemplates } = window.FlyAuData;
+  const STORAGE_KEY = 'flyau_gdn_state_v5';
+  const V4_STORAGE_KEY = 'flyau_gdn_state_v4';
+  const LEGACY_STORAGE_KEY = 'flyau_epgd_state_v3';
+  const DRAFT_STORAGE_KEY = 'flyau_gdn_active_draft';
+  const {
+    AUDIT_TYPES,
+    DEPARTMENTS_PALETTE,
+    CORE_ANALYTICS_ZONE_IDS,
+    buildSeedData,
+    createSimulatedEvidencePhoto,
+    FIVE_S_PILLARS,
+    DEFAULT_ICON,
+    QR_ZONES_CATALOG,
+    getDefaultZones,
+    getDefaultTemplates,
+    resolveTemplateForZoneAndDept,
+    inferDeptIdFromAuditOrCapa
+  } = window.FlyAuData;
 
   let state = loadState();
   let ZONES = state.zones;
   let TEMPLATES = state.templates;
+  let boardroomMode = false;
+  let startTab = 'overview'; // 'overview' | 'progress'
+  let startAreaFilter = 'all'; // 'all' | 'alerts' | 'recurring'
+  let startDeptFilter = 'all';
+  let startAuditTypeFilter = 'all';
+  let expandedStartZoneId = null;
+  let expandedZoneKpi = { zoneId: null, deptId: null };
+  let analyticsFilter = { zoneId: 'all', deptId: 'all', status: 'open' };
+  let calendarDeptFilter = 'all';
+  let calPopoverHideTimer = null;
 
   // Template & Zone Builder state
   let builderState = {
@@ -79,7 +105,84 @@
   let zoneFilter = { query: '', status: 'all', capaOnlyCritical: false };
   let studioListFilter = { query: '', status: 'all', category: 'all', expandedIdx: null };
 
-  // ---------- Persistence ----------
+  // ---------- Persistence (Offline-First LocalStorage + IndexedDB Mirror) ----------
+  function updateOfflineSyncPill() {
+    const pill = document.getElementById('offline-sync-pill');
+    const txt = document.getElementById('offline-sync-text');
+    if (!pill || !txt) return;
+    const online = navigator.onLine !== false;
+    const nowTime = new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+    if (online) {
+      pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#DCFCE7] border border-[#BBF7D0] text-[#15803D] text-[11px] font-medium';
+      txt.textContent = `Zapisano lokalnie • ${nowTime}`;
+    } else {
+      pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FEF3C7] border border-[#FDE68A] text-[#B45309] text-[11px] font-medium';
+      txt.textContent = `Tryb offline • Zapis lokalny aktywny (${nowTime})`;
+    }
+  }
+
+  function ensureLatestTemplatesAndFields(targetState) {
+    const defaultZonesById = new Map(getDefaultZones().map((z) => [z.id, z]));
+    targetState.zones = (targetState.zones || []).map((z) => {
+      const defZ = defaultZonesById.get(z.id);
+      return {
+        ...z,
+        departmentKpis: Array.isArray(z.departmentKpis) && z.departmentKpis.length ? z.departmentKpis : defZ ? defZ.departmentKpis : undefined
+      };
+    });
+    const defaults = getDefaultTemplates();
+    const byId = new Map(defaults.map((t) => [t.id, t]));
+    targetState.templates = (targetState.templates || []).map((t) => ({
+      ...t,
+      auditType: t.auditType || (byId.get(t.id) && byId.get(t.id).auditType) || (t.is5S ? 'lean5s' : 'ops')
+    }));
+    const existingTplIds = new Set(targetState.templates.map((t) => t.id));
+    defaults.forEach((defTpl) => {
+      if (!existingTplIds.has(defTpl.id)) targetState.templates.push(defTpl);
+    });
+    const seedData = buildSeedData();
+    const seedAuditsById = new Map(seedData.audits.map((a) => [a.id, a]));
+    targetState.audits = (targetState.audits || []).map((a) => {
+      const seedMatch = seedAuditsById.get(a.id);
+      return {
+        ...a,
+        auditorDepartment: a.auditorDepartment || (seedMatch && seedMatch.auditorDepartment) || 'Operacje Terminalowe',
+        auditType: a.auditType || (seedMatch && seedMatch.auditType) || (a.is5S ? 'lean5s' : 'ops'),
+        deptId: a.deptId || (seedMatch && seedMatch.deptId) || inferDeptIdFromAuditOrCapa(a)
+      };
+    });
+
+    const seedCapaById = new Map(seedData.capa.map((c) => [c.id, c]));
+    targetState.capa = (targetState.capa || []).map((c) => {
+      const seedMatch = seedCapaById.get(c.id);
+      return {
+        ...c,
+        deptId: c.deptId || (seedMatch && seedMatch.deptId) || inferDeptIdFromAuditOrCapa(c),
+        weightPct: Number(c.weightPct || (seedMatch && seedMatch.weightPct) || 10)
+      };
+    });
+    const existingCapaIds = new Set(targetState.capa.map((c) => c.id));
+    seedData.capa.forEach((sc) => {
+      if (!existingCapaIds.has(sc.id)) targetState.capa.push(sc);
+    });
+
+    const seedSchedById = new Map(seedData.scheduled.map((s) => [s.id, s]));
+    targetState.scheduled = (targetState.scheduled || []).map((s) => {
+      const seedMatch = seedSchedById.get(s.id);
+      return {
+        ...s,
+        deptId: s.deptId || (seedMatch && seedMatch.deptId) || inferDeptIdFromAuditOrCapa(s),
+        endTime: s.endTime || (seedMatch && seedMatch.endTime) || '',
+        title: s.title || (seedMatch && seedMatch.title) || ''
+      };
+    });
+    const existingSchedIds = new Set(targetState.scheduled.map((s) => s.id));
+    seedData.scheduled.forEach((ss) => {
+      if (!existingSchedIds.has(ss.id)) targetState.scheduled.push(ss);
+    });
+    return targetState;
+  }
+
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -88,8 +191,34 @@
         if (parsed && Array.isArray(parsed.audits) && Array.isArray(parsed.scheduled) && Array.isArray(parsed.capa)) {
           if (!Array.isArray(parsed.zones) || parsed.zones.length === 0) parsed.zones = getDefaultZones();
           if (!Array.isArray(parsed.templates)) parsed.templates = getDefaultTemplates();
-          return parsed;
+          if (!Array.isArray(parsed.mapPins)) parsed.mapPins = buildSeedData().mapPins;
+          if (typeof parsed.customMapImage !== 'string') parsed.customMapImage = '';
+          return ensureLatestTemplatesAndFields(parsed);
         }
+      }
+      // Migrate from v4 or legacy v3 if present alongside new GDN seed
+      const prevRaw = localStorage.getItem(V4_STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (prevRaw) {
+        const seed = buildSeedData();
+        const old = JSON.parse(prevRaw);
+        if (old && Array.isArray(old.audits)) {
+          const existingIds = new Set(seed.audits.map((a) => a.id));
+          old.audits.forEach((a) => {
+            if (!existingIds.has(a.id)) seed.audits.push(a);
+          });
+        }
+        if (old && Array.isArray(old.templates)) {
+          const existingTplIds = new Set(seed.templates.map((t) => t.id));
+          old.templates.forEach((t) => {
+            if (!existingTplIds.has(t.id)) seed.templates.push(t);
+          });
+        }
+        if (old && Array.isArray(old.mapPins) && old.mapPins.length > seed.mapPins.length) {
+          seed.mapPins = old.mapPins;
+        }
+        const migrated = ensureLatestTemplatesAndFields(seed);
+        saveState(migrated);
+        return migrated;
       }
     } catch (e) {
       console.warn('FlyAu localStorage read warning:', e);
@@ -102,6 +231,10 @@
   function saveState(nextState = state) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+      if (window.FlyAuFieldTools && window.FlyAuFieldTools.saveOfflineSnapshot) {
+        window.FlyAuFieldTools.saveOfflineSnapshot('gdn_state', nextState);
+      }
+      updateOfflineSyncPill();
     } catch (e) {
       console.warn('FlyAu localStorage quota warning:', e);
       showToast('Pamięć przeglądarki jest bliska limitu — starsze zdjęcia mogły zostać skompresowane.', 'info');
@@ -691,11 +824,397 @@
       badge.textContent = plannedCount > 0 ? String(plannedCount) : '';
       badge.classList.toggle('hidden', plannedCount === 0);
     }
+
+    const proofBadge = document.getElementById('nav-proof-badge');
+    if (proofBadge) {
+      const openProofs = state.capa.filter((c) => c.status === 'open').length;
+      proofBadge.textContent = openProofs > 0 ? `${openProofs}` : 'OK';
+    }
+    renderSidebarUserCard();
+  }
+
+  function openAuthModal(initialTab = 'register') {
+    if (!window.FlyAuAuth) return;
+    window.FlyAuAuth.renderAuthGate((user) => {
+      renderTopAuthSlot();
+      renderSidebarUserCard();
+      renderSidebar();
+      renderCurrentView();
+      showToast(`Zalogowano jako ${user.fullName} (${user.department}).`);
+    }, initialTab);
+  }
+
+  function openAuditorProfile() {
+    if (!window.FlyAuAuth) return;
+    window.FlyAuAuth.openProfileModal({
+      onUpdate(updated) {
+        renderTopAuthSlot();
+        renderSidebarUserCard();
+        renderCurrentView();
+        showToast(`Zaktualizowano profil: ${updated.fullName} (${updated.department}).`);
+      },
+      onSwitchAccount(switched) {
+        renderTopAuthSlot();
+        renderSidebarUserCard();
+        renderCurrentView();
+        showToast(`Przełączono konto na: ${switched.fullName} • ${switched.department}.`);
+      },
+      onLogout() {
+        renderTopAuthSlot();
+        renderSidebarUserCard();
+        renderCurrentView();
+        showToast('Wylogowano — pracujesz w trybie podglądu GDN.', 'info');
+      }
+    });
+  }
+
+  function renderTopAuthSlot() {
+    const slot = document.getElementById('top-auth-slot');
+    if (!slot || !window.FlyAuAuth) return;
+    const u = window.FlyAuAuth.getCurrentUser();
+    if (!u) {
+      slot.innerHTML = `
+        <button
+          type="button"
+          id="top-auth-btn"
+          title="Załóż konto na e-mail służbowy lub zaloguj się jako audytor"
+          class="px-3 py-1.5 rounded-lg bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] text-[#1D4ED8] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+        >
+          <span>👤</span>
+          <span>Załóż konto / Zaloguj</span>
+        </button>
+      `;
+      document.getElementById('top-auth-btn')?.addEventListener('click', () => openAuthModal('register'));
+      return;
+    }
+
+    slot.innerHTML = `
+      <button
+        type="button"
+        id="top-auth-profile-btn"
+        title="Profil audytora: ${escapeHtml(u.fullName)} • ${escapeHtml(u.department)} (${escapeHtml(u.role)})"
+        class="px-2.5 py-1 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#E2E8F0] hover:border-[#60A5FA] text-xs inline-flex items-center gap-2 transition-colors cursor-pointer"
+      >
+        <span class="w-6 h-6 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-[#1D4ED8] flex items-center justify-center text-[10px] font-bold shrink-0">
+          ${escapeHtml(window.FlyAuAuth.getInitials(u.fullName))}
+        </span>
+        <span class="text-left leading-tight hidden md:inline">
+          <span class="font-semibold text-[#0F172A] block text-[11px]">${escapeHtml(u.fullName)}</span>
+          <span class="font-semibold text-[#3B82F6] block text-[10px]">${escapeHtml(u.department)}</span>
+        </span>
+        <span class="md:hidden font-semibold text-[#0F172A]">${escapeHtml(window.FlyAuAuth.getInitials(u.fullName))}</span>
+      </button>
+    `;
+    document.getElementById('top-auth-profile-btn')?.addEventListener('click', openAuditorProfile);
+  }
+
+  function renderSidebarUserCard() {
+    renderTopAuthSlot();
+    const slot = document.getElementById('sidebar-user-card');
+    if (!slot || !window.FlyAuAuth) return;
+    const u = window.FlyAuAuth.getCurrentUser();
+    if (!u) {
+      slot.innerHTML = `
+        <button type="button" id="sidebar-signin-btn" class="w-full text-left flex items-center gap-2.5 cursor-pointer hover:opacity-85 transition-opacity">
+          <div class="w-8 h-8 rounded-full bg-[#EFF6FF] border border-[#DBEAFE] text-[#2563EB] flex items-center justify-center text-xs font-bold shrink-0">+</div>
+          <div class="min-w-0">
+            <p class="text-xs font-semibold text-[#0F172A] truncate">Załóż konto / Zaloguj</p>
+            <p class="text-[11px] text-[#64748B] truncate">Tryb podglądu GDN</p>
+          </div>
+        </button>
+      `;
+      document.getElementById('sidebar-signin-btn')?.addEventListener('click', () => openAuthModal('register'));
+      return;
+    }
+
+    slot.innerHTML = `
+      <button type="button" id="sidebar-profile-btn" class="w-full text-left flex items-center gap-2.5 cursor-pointer hover:opacity-85 transition-opacity" title="Edytuj profil, zmień dział lub przełącz konto">
+        <div class="w-8 h-8 rounded-full bg-[#EFF6FF] border border-[#DBEAFE] text-[#2563EB] flex items-center justify-center text-xs font-bold shrink-0">
+          ${escapeHtml(window.FlyAuAuth.getInitials(u.fullName))}
+        </div>
+        <div class="min-w-0">
+          <p class="text-xs font-semibold text-[#0F172A] truncate">${escapeHtml(u.fullName)}</p>
+          <p class="text-[10px] font-semibold text-[#3B82F6] truncate">${escapeHtml(u.department)}</p>
+          <p class="text-[10px] text-[#64748B] truncate">${escapeHtml(u.role)}</p>
+        </div>
+      </button>
+    `;
+
+    document.getElementById('sidebar-profile-btn')?.addEventListener('click', openAuditorProfile);
+  }
+
+  function ensureAuthenticated() {
+    if (!window.FlyAuAuth) return;
+    if (window.FlyAuAuth.getCurrentUser()) {
+      renderTopAuthSlot();
+      renderSidebarUserCard();
+      return;
+    }
+    openAuthModal('register');
+  }
+
+  function getAuditTypeMeta(typeId) {
+    return (AUDIT_TYPES || []).find((t) => t.id === typeId) || { id: 'ops', label: 'Operacje Terminalowe', badge: 'Operacyjny', colorCls: 'status-info' };
+  }
+
+  function openNewAuditPickerModal() {
+    const root = document.getElementById('field-modal-root');
+    if (!root) {
+      openAuditStudio();
+      return;
+    }
+    let pickerType = 'all';
+    let pickerZone = 'all';
+    let pickerQuery = '';
+
+    function renderPicker() {
+      const q = pickerQuery.trim().toLowerCase();
+      const filteredTpls = TEMPLATES.filter((t) => {
+        if (pickerType !== 'all' && (t.auditType || (t.is5S ? 'lean5s' : 'ops')) !== pickerType) return false;
+        if (pickerZone !== 'all' && t.zoneId !== pickerZone) return false;
+        if (q && !`${t.name} ${t.code} ${t.shortDesc}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      root.innerHTML = `
+        <div class="chrome-modal w-full max-w-4xl overflow-hidden animate-view flex flex-col max-h-[92vh]">
+          <div class="aero-glass-bar px-6 py-4 flex items-center justify-between gap-3">
+            <div>
+              <span class="text-[10px] font-mono font-semibold uppercase tracking-widest text-[#3B82F6]">BIBLIOTEKA TYPÓW AUDYTÓW • GDN</span>
+              <h3 class="text-base sm:text-lg font-bold text-[#0F172A]">Wybierz typ kontroli i szablon startowy</h3>
+            </div>
+            <button type="button" id="nap-close" class="btn-action-outline px-2.5 py-1 rounded-lg text-xs">✕</button>
+          </div>
+
+          <div class="p-6 overflow-y-auto space-y-4">
+            <!-- Type & Zone Filters -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="aero-tab-track">
+                <button type="button" data-nap-type="all" class="aero-tab px-2.5 py-1 text-xs ${pickerType === 'all' ? 'active' : ''}">Wszystkie (${TEMPLATES.length})</button>
+                ${(AUDIT_TYPES || [])
+                  .map(
+                    (at) => `<button type="button" data-nap-type="${at.id}" class="aero-tab px-2.5 py-1 text-xs ${pickerType === at.id ? 'active' : ''}">${escapeHtml(at.badge)}</button>`
+                  )
+                  .join('')}
+              </div>
+
+              <div class="flex items-center gap-2">
+                <select id="nap-zone" class="px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-xs font-semibold">
+                  <option value="all">Wszystkie obszary GDN</option>
+                  ${ZONES.map((z) => `<option value="${z.id}" ${pickerZone === z.id ? 'selected' : ''}>${escapeHtml(z.shortName)}</option>`).join('')}
+                </select>
+                <input id="nap-search" type="search" value="${escapeHtml(pickerQuery)}" placeholder="Szukaj szablonu..." class="px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-xs w-44 focus:outline-none focus:border-[#60A5FA]" />
+              </div>
+            </div>
+
+            <!-- Templates Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              ${
+                filteredTpls.length === 0
+                  ? `<div class="sm:col-span-2 lg:col-span-3 p-8 text-center aero-tile-subtle text-sm text-[#64748B]">Brak szablonów pasujących do wybranych filtrów.</div>`
+                  : filteredTpls
+                      .map((tpl) => {
+                        const z = getZone(tpl.zoneId);
+                        const tm = getAuditTypeMeta(tpl.auditType || (tpl.is5S ? 'lean5s' : 'ops'));
+                        return `
+                          <div class="exec-card exec-card-hoverable p-4 flex flex-col justify-between gap-3">
+                            <div>
+                              <div class="flex items-center justify-between gap-2 mb-2">
+                                <span class="${tm.colorCls} text-[10px] font-semibold px-2 py-0.5 rounded-full">${escapeHtml(tm.badge)}</span>
+                                <span class="font-mono text-[10px] text-[#64748B]">${escapeHtml(tpl.code)}</span>
+                              </div>
+                              <h4 class="text-sm font-bold text-[#0F172A] leading-snug">${escapeHtml(tpl.name)}</h4>
+                              <p class="text-[11px] text-[#64748B] mt-1">${escapeHtml(tpl.shortDesc)}</p>
+                            </div>
+                            <div class="pt-2.5 border-t border-[#E2E8F0] flex items-center justify-between gap-2">
+                              <span class="font-mono text-[10px] text-[#64748B]">${escapeHtml(z.shortName)} • ${tpl.items.length} pkt</span>
+                              <button type="button" data-nap-launch="${tpl.id}" class="btn-primary-flat px-3 py-1.5 rounded-lg text-xs">✈ Start</button>
+                            </div>
+                          </div>
+                        `;
+                      })
+                      .join('')
+              }
+            </div>
+
+            <div class="pt-3 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+              <button type="button" id="nap-create-custom" class="btn-action-outline px-4 py-2 rounded-xl text-xs">
+                + Utwórz własny szablon w Edytorze
+              </button>
+              <button type="button" id="nap-cancel" class="btn-action-outline px-4 py-2 rounded-xl text-xs">Zamknij</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const close = () => {
+        root.classList.add('hidden');
+        root.classList.remove('flex');
+        root.innerHTML = '';
+      };
+
+      document.getElementById('nap-close')?.addEventListener('click', close);
+      document.getElementById('nap-cancel')?.addEventListener('click', close);
+      document.getElementById('nap-create-custom')?.addEventListener('click', () => {
+        close();
+        createNewTemplate(ZONES[0].id, false);
+        navigate('builder');
+      });
+
+      root.querySelectorAll('[data-nap-type]').forEach((b) => {
+        b.addEventListener('click', () => {
+          pickerType = b.getAttribute('data-nap-type');
+          renderPicker();
+        });
+      });
+
+      document.getElementById('nap-zone')?.addEventListener('change', (e) => {
+        pickerZone = e.target.value;
+        renderPicker();
+      });
+
+      document.getElementById('nap-search')?.addEventListener('input', (e) => {
+        pickerQuery = e.target.value;
+        const pos = e.target.selectionStart;
+        renderPicker();
+        const inp = document.getElementById('nap-search');
+        if (inp) {
+          inp.focus();
+          try {
+            inp.setSelectionRange(pos, pos);
+          } catch (err) {}
+        }
+      });
+
+      root.querySelectorAll('[data-nap-launch]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const id = b.getAttribute('data-nap-launch');
+          close();
+          openAuditStudio({ templateId: id });
+        });
+      });
+    }
+
+    root.classList.remove('hidden');
+    root.classList.add('flex');
+    renderPicker();
+  }
+
+  function buildEnterpriseContext() {
+    return {
+      state,
+      getZone,
+      saveState,
+      showToast,
+      createSimulatedEvidencePhoto,
+      compressImageFile,
+      navigate,
+      formatShortDateTime,
+      toggleBoardroomMode,
+      openVoiceModal: () => openVoiceTaskCreator(),
+      openAnnotator: (src, cb) => window.FlyAuFieldTools?.openPhotoAnnotatorModal(src, cb)
+    };
+  }
+
+  function toggleBoardroomMode(forceVal = null) {
+    boardroomMode = forceVal !== null ? Boolean(forceVal) : !boardroomMode;
+    document.body.classList.toggle('boardroom-mode', boardroomMode);
+    const btn = document.getElementById('boardroom-toggle-btn');
+    if (btn) {
+      btn.innerHTML = boardroomMode ? '<span>✕</span><span>Wyjdź z prezentacji</span>' : '<span>🖥</span><span>Tryb Prezentacji</span>';
+    }
+    if (boardroomMode) {
+      currentRoute = { view: 'boardroom', zoneId: null };
+    } else if (currentRoute.view === 'boardroom') {
+      currentRoute = { view: 'start', zoneId: null };
+    }
+    renderSidebar();
+    renderCurrentView();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function openVoiceTaskCreator() {
+    if (!window.FlyAuFieldTools) return;
+    const curUser = window.FlyAuAuth ? window.FlyAuAuth.getCurrentUser() : null;
+    window.FlyAuFieldTools.openVoiceTaskModal({
+      zones: ZONES,
+      defaultZoneId: currentRoute.zoneId || ZONES[0]?.id,
+      checkpointMode: false,
+      onSubmit(payload) {
+        const nextId = `CAPA-GDN-${String(105 + state.capa.length).padStart(3, '0')}`;
+        const simBefore = createSimulatedEvidencePhoto(payload.description, payload.location, payload.category, 'before');
+        state.capa.unshift({
+          id: nextId,
+          zoneId: payload.zoneId,
+          category: payload.category || 'OPS',
+          priority: payload.priority || 'high',
+          title: payload.description,
+          remediation: `Działania wdrożeniowe przypisane głosowo (${payload.location}).`,
+          owner: payload.owner,
+          department: curUser ? curUser.department : 'Operacje Terminalowe',
+          createdBy: curUser ? curUser.fullName : 'Audytor Terenowy',
+          location: payload.location,
+          dueDate: payload.dueDate,
+          auditRef: null,
+          status: 'open',
+          beforePhoto: simBefore,
+          afterPhoto: ''
+        });
+        if (!Array.isArray(state.mapPins)) state.mapPins = [];
+        state.mapPins.push({
+          id: `PIN-${Date.now().toString(36)}`,
+          zoneId: payload.zoneId,
+          xPct: payload.zoneId === 'gates' ? 62 : payload.zoneId === 'bhs' ? 68 : payload.zoneId === 'security' ? 42 : 34,
+          yPct: payload.zoneId === 'gates' ? 28 : payload.zoneId === 'bhs' ? 66 : payload.zoneId === 'security' ? 54 : 76,
+          title: payload.description,
+          priority: payload.priority || 'high',
+          capaId: nextId,
+          status: 'open'
+        });
+        saveState();
+        renderSidebar();
+        renderCurrentView();
+        showToast(`Utworzono zadanie głosowe ${nextId} (${payload.location}) i przypięto na mapie.`);
+      }
+    });
+  }
+
+  function openQrScannerForStudio() {
+    if (!window.FlyAuFieldTools) return;
+    window.FlyAuFieldTools.openQrScannerModal({
+      qrCatalog: QR_ZONES_CATALOG,
+      zones: ZONES,
+      audits: state.audits,
+      capa: state.capa,
+      onLaunch(entry, recent3) {
+        openAuditStudio({
+          zoneId: entry.zoneId,
+          templateId: entry.templateId,
+          location: entry.location,
+          qrCode: entry.qrCode,
+          qrHistory: recent3
+        });
+      }
+    });
+  }
+
+  function hideFloatingOverlays() {
+    document.getElementById('flyau-donut-tooltip')?.remove();
+    document.getElementById('cal-event-popover')?.remove();
+    if (calPopoverHideTimer) {
+      clearTimeout(calPopoverHideTimer);
+      calPopoverHideTimer = null;
+    }
   }
 
   function navigate(view, options = {}) {
+    hideFloatingOverlays();
     destroyCompareCharts();
     closeMobileSidebar();
+    if (boardroomMode && view !== 'boardroom') {
+      boardroomMode = false;
+      document.body.classList.remove('boardroom-mode');
+    }
 
     currentRoute = {
       view,
@@ -711,12 +1230,20 @@
     const main = document.getElementById('app-main');
     if (!main) return;
 
-    if (currentRoute.view === 'start') {
+    if (currentRoute.view === 'boardroom') {
+      window.FlyAuEnterprise?.renderBoardroomView(main, buildEnterpriseContext());
+    } else if (currentRoute.view === 'start') {
       renderStartView(main);
     } else if (currentRoute.view === 'zone') {
       renderZoneView(main, currentRoute.zoneId);
     } else if (currentRoute.view === 'compare') {
       renderCompareView(main);
+    } else if (currentRoute.view === 'proof') {
+      window.FlyAuEnterprise?.renderProofOfFixView(main, buildEnterpriseContext());
+    } else if (currentRoute.view === 'map') {
+      window.FlyAuEnterprise?.renderTerminalMapView(main, buildEnterpriseContext());
+    } else if (currentRoute.view === 'ai-reports') {
+      window.FlyAuEnterprise?.renderExecutiveAIView(main, buildEnterpriseContext());
     } else if (currentRoute.view === 'calendar') {
       renderCalendarView(main);
     } else if (currentRoute.view === 'builder') {
@@ -724,31 +1251,110 @@
     }
   }
 
-  // ---------- VIEW 1: CENTERED EXECUTIVE START SCREEN ----------
-  function renderStartView(container) {
-    const now = new Date();
-    const fullDatePL = now.toLocaleDateString('pl-PL', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric'
+  // ---------- VIEW 1: FLAT MINIMALIST SAAS START DASHBOARD (REFERENCE 1:1) ----------
+  function getZoneDepartmentKpis(zone) {
+    const defZone = getDefaultZones().find((z) => z.id === zone.id);
+    const raw =
+      Array.isArray(zone.departmentKpis) && zone.departmentKpis.length
+        ? zone.departmentKpis
+        : defZone && Array.isArray(defZone.departmentKpis)
+        ? defZone.departmentKpis
+        : [];
+    const verifiedCapas = state.capa.filter(
+      (c) => c.zoneId === zone.id && (c.status === 'verified' || c.status === 'closed')
+    );
+    return raw.map((item) => {
+      const catUpper = String(item.capaCategory || '').toUpperCase();
+      const matchingVerified = verifiedCapas.filter((c) => {
+        const hay = `${c.category || ''} ${c.title || ''}`.toUpperCase();
+        return catUpper && hay.includes(catUpper);
+      }).length;
+      const bonus = matchingVerified > 0 ? Math.min(14, matchingVerified * 8) : 0;
+      return {
+        ...item,
+        score: Math.min(98, Math.max(0, Number(item.score || 0) + bonus))
+      };
     });
-    const capitalizedDate = fullDatePL.charAt(0).toUpperCase() + fullDatePL.slice(1);
-    const quickTemplates = TEMPLATES.filter((t) => t.quickCard);
+  }
+
+  function renderStartView(container) {
+    const ent = window.FlyAuEnterprise;
+    const recDetector = ent ? ent.analyzeRecidivism(state.audits, state.capa) : null;
+
+    // Gather all departments for department filter dropdown
+    const deptSet = new Set(window.FlyAuAuth ? window.FlyAuAuth.DEPARTMENTS : []);
+    state.audits.forEach((a) => {
+      if (a.auditorDepartment) deptSet.add(a.auditorDepartment);
+    });
+    const allDepartments = Array.from(deptSet);
 
     const upcoming3 = state.scheduled
       .filter((s) => s.status === 'planned')
       .sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`))
       .slice(0, 3);
 
-    const allAuditsSorted = [...state.audits].sort((a, b) => new Date(b.completedAt) - new Date(a.completedAt));
+    const allAuditsSortedRaw = [...state.audits].sort((a, b) => new Date(b.completedAt) - new Date(a.completedAt));
+    const allAuditsSorted =
+      startDeptFilter === 'all'
+        ? allAuditsSortedRaw
+        : allAuditsSortedRaw.filter((a) => (a.auditorDepartment || 'Operacje Terminalowe') === startDeptFilter);
+
+    const latestAudit = allAuditsSorted[0] || allAuditsSortedRaw[0] || null;
     const avgCompliance =
       allAuditsSorted.length > 0
         ? Math.round(allAuditsSorted.reduce((sum, a) => sum + Number(a.score || 0), 0) / allAuditsSorted.length)
         : 100;
-    const totalOpenAlerts = state.capa.filter((c) => c.status === 'open').length;
-    const totalPhotosAll = allAuditsSorted.reduce((sum, a) => sum + countAuditPhotos(a), 0);
-    const totalPlannedCount = state.scheduled.filter((s) => s.status === 'planned').length;
+
+    // 4 GDN KPI metrics
+    const secStats = computeZoneStats('security');
+    const bhsStats = computeZoneStats('bhs');
+    const verifiedCapaCount = state.capa.filter((c) => c.status === 'verified' || c.status === 'closed').length;
+    const totalCapaCount = Math.max(1, state.capa.length);
+    const proofProgressPct = Math.round((verifiedCapaCount / totalCapaCount) * 100);
+
+    const filteredTemplates = TEMPLATES.filter((t) => {
+      if (startAuditTypeFilter === 'all') return t.quickCard;
+      return (t.auditType || (t.is5S ? 'lean5s' : 'ops')) === startAuditTypeFilter;
+    });
+
+    const renderDonut = (pct, color) =>
+      ent
+        ? ent.renderFlatDonutGauge(pct, color, 62)
+        : `<span class="font-mono font-bold text-sm">${pct}%</span>`;
+    const renderSpark = (vals, color) =>
+      ent ? ent.renderFlatSparkline(vals, color, 200, 32) : '';
+
+    // Area rows for "Szczegółowa analiza obszarów audytu" (Reference Screenshot 1:1)
+    const areaStatsAll = ZONES.map((z) => {
+      const s = computeZoneStats(z.id);
+      const isRec = recDetector ? recDetector.isZoneRecurring(z.id) : false;
+      const openCount = s.openCapa.length;
+      const verifiedInZone = state.capa.filter((c) => c.zoneId === z.id && (c.status === 'verified' || c.status === 'closed')).length;
+      const totalZoneCapa = openCount + verifiedInZone;
+      const zoneImplPct = totalZoneCapa > 0 ? Math.round((verifiedInZone / totalZoneCapa) * 100) : s.avgScore;
+      const statusMeta =
+        isRec && openCount > 0
+          ? { label: 'Problem powtarzalny', cls: 'recidivism-badge' }
+          : openCount === 0 && s.avgScore >= 95
+          ? { label: 'Kompletne', cls: 'status-ok' }
+          : verifiedInZone > 0 && openCount === 0
+          ? { label: 'Zweryfikowano', cls: 'status-ok' }
+          : s.criticalCapa > 0 || s.avgScore < 85
+          ? { label: 'Wymaga działań', cls: 'status-alert' }
+          : { label: 'Wdrożenie w toku', cls: 'status-info' };
+
+      const trend = s.audits.length >= 2
+        ? [...s.audits].reverse().map((a) => Number(a.score || 80))
+        : [Math.max(70, s.avgScore - 6), Math.max(74, s.avgScore - 3), s.avgScore];
+
+      return { ...s, isRec, openCount, zoneImplPct, statusMeta, trend };
+    });
+
+    const filteredAreas = areaStatsAll.filter((a) => {
+      if (startAreaFilter === 'alerts') return a.openCount > 0 || a.avgScore < 90;
+      if (startAreaFilter === 'recurring') return a.isRec;
+      return true;
+    });
 
     const qLower = (startFilter.query || '').trim().toLowerCase();
     const filteredAudits = allAuditsSorted.filter((a) => {
@@ -763,167 +1369,437 @@
       return true;
     });
 
-    const ringRadius = 24;
-    const ringCirc = 2 * Math.PI * ringRadius;
-    const ringOffset = ringCirc - (avgCompliance / 100) * ringCirc;
-
     container.innerHTML = `
-      <div class="animate-view space-y-9">
-        <!-- CENTERED EXECUTIVE HERO SECTION -->
-        <section class="exec-card px-6 sm:px-12 py-10 sm:py-12 text-center">
-          <div class="max-w-2xl mx-auto flex flex-col items-center">
-            <h1 class="text-5xl sm:text-6xl font-extrabold tracking-tight text-fly-ink leading-none mb-5">
-              ${getGreeting()}${new Date().getHours() >= 18 || new Date().getHours() < 5 ? ' 🌙' : ' ☀️'}
+      <div class="animate-view space-y-6">
+        <!-- HEADER SECTION (MATCHING REFERENCE SCREENSHOT 1:1) -->
+        <section class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <h1 class="text-2xl sm:text-[26px] font-bold tracking-tight text-[#0F172A]">
+              Przegląd audytu i stan wdrożenia — Port Lotniczy Gdańsk (GDN)
             </h1>
-            <button type="button" data-action="open-telemetry-modal" class="aero-tile-pill inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full text-xs font-semibold text-fly-ink mb-5">
-              <span class="w-2 h-2 rounded-full bg-[#059669]"></span>
-              <span class="font-mono font-semibold tracking-wider">EPGD GDAŃSK</span>
-              <span class="text-slate-300">|</span>
-              <span class="text-[#334155]">Status lotniska: <strong class="text-fly-ink">OPS NORMAL</strong></span>
-              <span class="text-slate-300">|</span>
-              <span class="font-mono text-[#334155]">${escapeHtml(capitalizedDate)}</span>
-            </button>
-
-            <p class="text-sm sm:text-base text-[#334155] max-w-xl leading-relaxed">
-              Zintegrowany system inspekcji bezpieczeństwa EASA ADR. Przeprowadź kontrolę w terenie ze zdjęciami i wygeneruj dedykowane raporty dla Zarządu oraz Kierownika Obszaru.
+            <p class="text-sm text-[#64748B] mt-1">
+              Podsumowanie wyników audytu, zgodności EASA ADR i postępów implementacji. Kliknij kartę, aby zobaczyć szczegóły.
             </p>
+          </div>
 
-            <!-- LARGE CENTERPIECE LIQUID CHROME CTA BUTTON -->
-            <div class="mt-8">
-              <button
-                type="button"
-                data-action="start-new-audit"
-                class="btn-hero-audit inline-flex items-center justify-center gap-5 px-12 sm:px-16 py-6 sm:py-7 rounded-3xl text-2xl sm:text-3xl font-extrabold tracking-tight cursor-pointer"
+          <div class="flex flex-col sm:items-end gap-2.5 shrink-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <select
+                id="start-dept-filter"
+                title="Filtruj wyniki dashboardu według działu audytującego"
+                class="px-3 py-1.5 rounded-xl bg-white border border-[#E2E8F0] text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#60A5FA]"
               >
-                <span class="hero-plane-badge w-14 h-14 rounded-2xl flex items-center justify-center shrink-0">
-                  <svg class="w-7 h-7 -rotate-45" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M21 16v-2l-8-5V3.5A1.5 1.5 0 0 0 11.5 2 1.5 1.5 0 0 0 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
-                  </svg>
-                </span>
-                <span>Rozpocznij nowy audyt</span>
+                <option value="all" ${startDeptFilter === 'all' ? 'selected' : ''}>Wszystkie działy (${allAuditsSortedRaw.length})</option>
+                ${allDepartments.map((dept) => `<option value="${escapeHtml(dept)}" ${startDeptFilter === dept ? 'selected' : ''}>Dział: ${escapeHtml(dept)}</option>`).join('')}
+              </select>
+              <div class="aero-tab-track">
+                <button type="button" data-start-view-tab="overview" class="aero-tab px-3 py-1 text-xs ${startTab === 'overview' ? 'active' : ''}">Przegląd</button>
+                <button type="button" data-nav="compare" class="aero-tab px-3 py-1 text-xs">Porównanie stref</button>
+                <button type="button" data-nav="proof" class="aero-tab px-3 py-1 text-xs">Postęp wdrożenia</button>
+              </div>
+            </div>
+            <div class="flex items-center gap-2.5">
+              ${
+                latestAudit
+                  ? `<button type="button" data-action="download-board-pdf" data-audit-id="${latestAudit.id}" class="btn-action-outline px-3.5 py-2 rounded-xl text-xs inline-flex items-center gap-1.5"><span>⬇</span><span>Eksportuj raport (PDF)</span></button>`
+                  : ''
+              }
+              <button type="button" data-action="start-new-audit" class="btn-primary-flat px-4 py-2 rounded-xl text-xs inline-flex items-center gap-1.5">
+                <span>+</span>
+                <span>Nowy audyt</span>
               </button>
             </div>
           </div>
         </section>
 
-        <!-- 4 INTERACTIVE EXECUTIVE KPI CARDS (FILTER & DRILLDOWN ON CLICK) -->
-        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          <div
-            role="button"
-            tabindex="0"
-            data-start-kpi="all"
-            class="exec-card exec-card-interactive p-5 flex items-center justify-between ${startFilter.status === 'all' ? 'kpi-filter-active' : ''}"
-          >
-            <div>
-              <p class="text-[11px] font-bold uppercase tracking-wider text-fly-muted">Zgodność EPGD</p>
-              <span class="font-mono text-3xl font-semibold tracking-tight text-fly-ink mt-1.5 block">${avgCompliance}%</span>
-              <span class="text-[11px] font-semibold text-[#0284C7] mt-1 block">Pokaż wszystkie →</span>
-            </div>
-            <div class="kpi-chrome-ring">
-              <div class="kpi-chrome-ring-inner p-1">
-                <svg class="w-14 h-14 -rotate-90" viewBox="0 0 56 56">
-                  <circle cx="28" cy="28" r="${ringRadius}" stroke="#E0F2FE" stroke-width="5.5" fill="none" />
-                  <circle cx="28" cy="28" r="${ringRadius}" class="svg-ring-progress" stroke="${avgCompliance >= 90 ? '#059669' : '#0284C7'}" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="${ringCirc}" stroke-dashoffset="${ringOffset}" fill="none" />
-                </svg>
+        <!-- 4 FLAT MINIMALIST KPI CARDS WITH DONUT GAUGES & SPARKLINES -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <!-- KPI 1: Overall Score -->
+          <div role="button" tabindex="0" data-start-kpi="all" class="exec-card exec-card-interactive p-5 flex flex-col justify-between gap-3 ${startFilter.status === 'all' ? 'kpi-filter-active' : ''}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-[13px] font-semibold text-[#0F172A] truncate">Ocena ogólna audytu</p>
+                <div class="mt-2 flex items-baseline gap-1">
+                  <span class="text-3xl font-bold tracking-tight text-[#0F172A]">${(avgCompliance / 10).toFixed(1)}</span>
+                  <span class="text-sm font-medium text-[#94A3B8]">/ 10</span>
+                </div>
+                <span class="status-info inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full mt-2">GDN Benchmark</span>
+                <span class="text-[11px] text-[#64748B] block mt-1.5">Zgodność i standardy</span>
               </div>
+              ${renderDonut(avgCompliance, '#60A5FA')}
             </div>
+            ${renderSpark([78, 81, 83, 85, avgCompliance], '#60A5FA')}
           </div>
 
-          <div
-            role="button"
-            tabindex="0"
-            data-start-kpi="alerts"
-            class="exec-card exec-card-interactive p-5 ${startFilter.status === 'alerts' ? 'kpi-filter-active' : ''}"
-          >
-            <p class="text-[11px] font-bold uppercase tracking-wider text-fly-muted">Alerty FOD / CAPA</p>
-            <div class="mt-2 flex items-baseline gap-2.5">
-              <span class="font-mono text-3xl font-semibold text-fly-ink">${totalOpenAlerts}</span>
-              <span class="status-alert text-[10px] font-mono font-semibold px-2 py-0.5 rounded-md">otwarte</span>
+          <!-- KPI 2: Security & AVSEC -->
+          <div role="button" tabindex="0" data-nav="zone" data-zone="security" class="exec-card exec-card-interactive p-5 flex flex-col justify-between gap-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-[13px] font-semibold text-[#0F172A] truncate">Kontrola Bezpieczeństwa</p>
+                <div class="mt-2 flex items-baseline gap-1">
+                  <span class="text-3xl font-bold tracking-tight text-[#0F172A]">${(secStats.avgScore / 10).toFixed(1)}</span>
+                  <span class="text-sm font-medium text-[#94A3B8]">/ 10</span>
+                </div>
+                <span class="status-info inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full mt-2">Security &amp; AVSEC</span>
+                <span class="text-[11px] text-[#64748B] block mt-1.5">Przepustowość i ścieżki</span>
+              </div>
+              ${renderDonut(secStats.avgScore, '#60A5FA')}
             </div>
-            <span class="text-[11px] font-semibold text-[#DC2626] mt-2 block">Filtruj audyty z uwagami →</span>
+            ${renderSpark([82, 84, 86, 87, secStats.avgScore], '#60A5FA')}
           </div>
 
-          <div
-            role="button"
-            tabindex="0"
-            data-start-kpi="photos"
-            class="exec-card exec-card-interactive p-5 ${startFilter.status === 'photos' ? 'kpi-filter-active' : ''}"
-          >
-            <p class="text-[11px] font-bold uppercase tracking-wider text-fly-muted">Dowody foto i protokoły</p>
-            <div class="mt-2 flex items-baseline gap-2">
-              <span class="font-mono text-3xl font-semibold text-fly-ink">${totalPhotosAll}</span>
-              <span class="text-xs font-mono text-fly-muted">zdjęć (${allAuditsSorted.length} aud.)</span>
+          <!-- KPI 3: BHS & 5S Standards -->
+          <div role="button" tabindex="0" data-nav="zone" data-zone="bhs" class="exec-card exec-card-interactive p-5 flex flex-col justify-between gap-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-[13px] font-semibold text-[#0F172A] truncate">Sortownia BHS &amp; 5S</p>
+                <div class="mt-2 flex items-baseline gap-1">
+                  <span class="text-3xl font-bold tracking-tight text-[#0F172A]">${(bhsStats.avgScore / 10).toFixed(1)}</span>
+                  <span class="text-sm font-medium text-[#94A3B8]">/ 10</span>
+                </div>
+                <span class="${bhsStats.avgScore >= 90 ? 'status-ok' : 'status-warn'} inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full mt-2">${bhsStats.avgScore >= 90 ? 'Pełna zgodność' : 'Nadzór 5S / BHP'}</span>
+                <span class="text-[11px] text-[#64748B] block mt-1.5">Bagaże i bezpieczeństwo</span>
+              </div>
+              ${renderDonut(bhsStats.avgScore, '#60A5FA')}
             </div>
-            <span class="text-[11px] font-semibold text-[#0284C7] mt-2 block">Filtruj ze zdjęciami →</span>
+            ${renderSpark([90, 88, 86, 84, bhsStats.avgScore], '#60A5FA')}
           </div>
 
-          <div
-            role="button"
-            tabindex="0"
-            data-nav="calendar"
-            class="exec-card exec-card-interactive p-5"
-          >
-            <p class="text-[11px] font-bold uppercase tracking-wider text-fly-muted">Plan operacyjny</p>
-            <div class="mt-2 flex items-baseline gap-2">
-              <span class="font-mono text-3xl font-semibold text-fly-ink">${totalPlannedCount}</span>
-              <span class="text-xs text-fly-muted">zaplanowanych</span>
+          <!-- KPI 4: Implementation Progress (Proof of Fix) -->
+          <div role="button" tabindex="0" data-nav="proof" class="exec-card exec-card-interactive p-5 flex flex-col justify-between gap-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-[13px] font-semibold text-[#0F172A] truncate">Postęp wdrożenia</p>
+                <div class="mt-2 flex items-baseline gap-1">
+                  <span class="text-3xl font-bold tracking-tight text-[#0F172A]">${(proofProgressPct / 10).toFixed(1)}</span>
+                  <span class="text-sm font-medium text-[#94A3B8]">/ 10</span>
+                </div>
+                <span class="status-info inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full mt-2">W toku (${verifiedCapaCount}/${totalCapaCount})</span>
+                <span class="text-[11px] text-[#64748B] block mt-1.5">Realizacja rekomendacji</span>
+              </div>
+              ${renderDonut(proofProgressPct, '#60A5FA')}
             </div>
-            <span class="text-[11px] font-semibold text-[#059669] mt-2 block">Otwórz kalendarz →</span>
+            ${renderSpark([15, 25, 35, 45, proofProgressPct], '#60A5FA')}
           </div>
         </section>
 
-        <!-- QUICK AUDIT TEMPLATES -->
-        <section class="space-y-4">
-          <div class="flex items-end justify-between px-1">
+        <!-- 4 GDN AIRPORT ZONES WITH COLORFUL DEPARTMENT KPI DONUT GAUGES -->
+        <section class="space-y-3.5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <span class="text-[10px] font-mono font-bold uppercase tracking-[0.16em] text-fly-hover">Procedury Standardowe EPGD</span>
-              <h2 class="text-lg font-extrabold text-fly-ink mt-0.5">Szybkie szablony audytowe</h2>
+              <h2 class="text-base font-bold text-[#0F172A]">Strefy Portu Lotniczego Gdańsk (GDN) — Wyniki działów</h2>
+              <p class="text-xs text-[#64748B]">Kliknij dowolną strefę lub kolorowe kółeczko KPI działu, aby rozwinąć szczegóły wyników i działania naprawcze.</p>
             </div>
-            <button type="button" data-nav="builder" class="text-xs font-bold text-fly-hover hover:underline cursor-pointer">Zarządzaj szablonami →</button>
+            <div class="flex items-center gap-3 flex-wrap text-[11px] font-medium text-[#475569]">
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#10B981]"></span>≥90% Świetny</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#60A5FA]"></span>78–89% Dobry</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#F59E0B]"></span>62–77% Uwaga</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#EF4444]"></span>&lt;62% Priorytet</span>
+            </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            ${quickTemplates
-              .map((tpl) => {
-                const zone = getZone(tpl.zoneId);
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            ${['security', 'gates', 'bhs', 'landside']
+              .map((zId) => {
+                const zone = getZone(zId);
+                if (!zone) return '';
+                const zStats = computeZoneStats(zone.id);
+                const kpis = getZoneDepartmentKpis(zone);
+                const avgDeptScore = kpis.length
+                  ? Math.round(kpis.reduce((sum, k) => sum + k.score, 0) / kpis.length)
+                  : zStats.avgScore;
+                const avgTheme = ent && ent.getScoreGaugeTheme
+                  ? ent.getScoreGaugeTheme(avgDeptScore)
+                  : { badgeCls: 'status-info', label: 'Dobry' };
+                const isRec = recDetector ? recDetector.isZoneRecurring(zone.id) : false;
+                const isExpanded = expandedZoneKpi.zoneId === zone.id;
+                const lowestKpi = kpis.length ? [...kpis].sort((a, b) => a.score - b.score)[0] : null;
+                const selectedKpi = isExpanded
+                  ? kpis.find((k) => k.id === expandedZoneKpi.deptId) || lowestKpi
+                  : null;
+                const selectedTheme = selectedKpi && ent && ent.getScoreGaugeTheme
+                  ? ent.getScoreGaugeTheme(selectedKpi.score)
+                  : { stroke: '#60A5FA', track: '#DBEAFE', badgeCls: 'status-info', label: 'Dobry' };
+                const zoneCapas = state.capa.filter((c) => c.zoneId === zone.id);
+                const openZoneCapas = zoneCapas.filter((c) => c.status !== 'verified' && c.status !== 'closed');
+                const latestZoneAudit = zStats.audits[0];
+
                 return `
-                  <div class="exec-card exec-card-hoverable text-left p-6 flex flex-col justify-between">
-                    <div>
-                      <div class="flex items-center justify-between gap-2 mb-4">
-                        <button type="button" data-nav="zone" data-zone="${zone.id}" title="Przejdź do strefy ${escapeHtml(zone.shortName)}" class="w-10 h-10 rounded-xl bg-[#E0F2FE] hover:bg-[#BAE6FD] text-fly-ink flex items-center justify-center cursor-pointer transition-colors">
+                  <article class="exec-card p-5 space-y-4 ${isExpanded ? 'border-[#60A5FA]' : ''}">
+                    <!-- Zone Header -->
+                    <div
+                      data-zone-card-toggle="${zone.id}"
+                      class="flex flex-wrap items-start justify-between gap-3 cursor-pointer"
+                    >
+                      <div class="flex items-start gap-3 min-w-0 flex-1">
+                        <span class="w-9 h-9 rounded-xl bg-[#EFF6FF] border border-[#DBEAFE] text-[#2563EB] flex items-center justify-center shrink-0 mt-0.5">
                           ${zone.icon}
-                        </button>
-                        <button type="button" data-action="launch-template" data-template-id="${tpl.id}" class="text-[10px] font-mono font-bold px-2.5 py-1 rounded-md bg-slate-100 hover:bg-[#E0F2FE] text-slate-700 cursor-pointer transition-colors">${escapeHtml(tpl.code)}</button>
+                        </span>
+                        <div class="min-w-0">
+                          <div class="flex items-center gap-2 flex-wrap">
+                            <h3 class="text-sm font-bold text-[#0F172A]">${escapeHtml(zone.name)}</h3>
+                            ${isRec ? ent.renderRecidivismBadge('Problem powtarzalny') : ''}
+                          </div>
+                          <p class="text-[11px] text-[#64748B] mt-0.5 truncate">${escapeHtml(zone.subtitle)} • ${escapeHtml(zone.defaultManager)}</p>
+                        </div>
                       </div>
-                      <p class="text-[11px] font-bold uppercase tracking-wider text-fly-muted">${escapeHtml(zone.shortName)}</p>
-                      <h3 class="text-base font-extrabold text-fly-ink mt-1 leading-snug">
-                        ${escapeHtml(tpl.name)}
-                      </h3>
-                      <p class="text-xs text-fly-muted mt-2 leading-relaxed">
-                        ${escapeHtml(tpl.shortDesc)}
-                      </p>
+                      <div class="flex items-center gap-2 shrink-0">
+                        <span class="${avgTheme.badgeCls} px-2.5 py-1 rounded-full text-[11px] font-mono font-bold">
+                          ${avgDeptScore}% • ${avgTheme.label}
+                        </span>
+                        <span class="text-xs text-[#94A3B8] font-semibold px-1">${isExpanded ? '⌄' : '›'}</span>
+                      </div>
                     </div>
 
-                    <div class="mt-6 pt-3.5 border-t border-slate-100 space-y-3">
-                      <div class="font-mono text-[11px] text-fly-muted">${tpl.items.length} pkt • ~${tpl.durationMin} min</div>
-                      <div class="flex items-center gap-2">
+                    <!-- 4 Colorful Department Donut Gauges -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      ${kpis
+                        .map((k) => {
+                          const theme = ent && ent.getScoreGaugeTheme
+                            ? ent.getScoreGaugeTheme(k.score)
+                            : { stroke: '#60A5FA', track: '#DBEAFE', badgeCls: 'status-info', label: 'Dobry' };
+                          const isSelected = isExpanded && selectedKpi && selectedKpi.id === k.id;
+                          return `
+                            <button
+                              type="button"
+                              data-zone-kpi-select
+                              data-zone-id="${zone.id}"
+                              data-dept-id="${k.id}"
+                              class="group text-center p-2.5 rounded-xl border transition-all cursor-pointer flex flex-col items-center gap-1.5 ${
+                                isSelected
+                                  ? 'border-[#60A5FA] bg-[#EFF6FF]/70'
+                                  : 'border-[#E2E8F0] bg-[#F8FAFC]/60 hover:bg-white hover:border-[#93C5FD]'
+                              }"
+                            >
+                              ${
+                                ent
+                                  ? ent.renderFlatDonutGauge(k.score, theme.stroke, 64, theme.track)
+                                  : `<span class="font-mono font-bold text-sm">${k.score}%</span>`
+                              }
+                              <span class="text-[11px] font-semibold text-[#0F172A] leading-tight line-clamp-2 min-h-[28px] flex items-center">
+                                ${escapeHtml(k.dept)}
+                              </span>
+                              <span class="${theme.badgeCls} px-2 py-0.5 rounded-full text-[10px] font-semibold">
+                                ${theme.label}
+                              </span>
+                            </button>
+                          `;
+                        })
+                        .join('')}
+                    </div>
+
+                    <!-- Expandable Department / Zone Drilldown Drawer -->
+                    ${
+                      isExpanded && selectedKpi
+                        ? `
+                          <div class="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-4 space-y-3 animate-view">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                              <div class="flex items-center gap-2 flex-wrap">
+                                <span class="text-xs font-bold text-[#0F172A]">Dział: ${escapeHtml(selectedKpi.dept)}</span>
+                                <span class="${selectedTheme.badgeCls} px-2 py-0.5 rounded-full text-[11px] font-mono font-bold">
+                                  ${selectedKpi.score}% (${selectedTheme.label})
+                                </span>
+                              </div>
+                              <div class="flex items-center gap-1.5 flex-wrap">
+                                <button type="button" data-action="start-zone-audit" data-zone-id="${zone.id}" class="btn-primary-flat px-2.5 py-1 rounded-lg text-[11px]">
+                                  ✈ Audyt w strefie
+                                </button>
+                                <button type="button" data-nav="proof" class="btn-action-outline px-2.5 py-1 rounded-lg text-[11px]">
+                                  ✓ Proof of Fix
+                                </button>
+                                <button type="button" data-nav="zone" data-zone="${zone.id}" class="btn-action-outline px-2.5 py-1 rounded-lg text-[11px]">
+                                  Strefa →
+                                </button>
+                                ${
+                                  latestZoneAudit
+                                    ? `<button type="button" data-action="open-reports-center" data-audit-id="${latestZoneAudit.id}" class="btn-action-outline px-2.5 py-1 rounded-lg text-[11px]">One-Pager PDF</button>`
+                                    : ''
+                                }
+                              </div>
+                            </div>
+                            <p class="text-xs text-[#334155] leading-relaxed">${escapeHtml(selectedKpi.summary)}</p>
+                            ${
+                              openZoneCapas.length === 0
+                                ? `<p class="text-xs font-semibold text-[#15803D]">✓ Brak otwartych niezgodności w tej strefie — wszystkie działania zweryfikowane.</p>`
+                                : `
+                                  <div class="space-y-1.5">
+                                    <span class="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Aktywne zadania wdrożeniowe w strefie (${openZoneCapas.length})</span>
+                                    ${openZoneCapas
+                                      .slice(0, 3)
+                                      .map(
+                                        (c) => `
+                                        <div class="bg-white border border-[#E2E8F0] rounded-lg px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                                          <div class="min-w-0">
+                                            <span class="font-semibold text-[#0F172A] block truncate">${escapeHtml(c.title)}</span>
+                                            <span class="text-[11px] text-[#64748B] block truncate">${escapeHtml(c.remediation)}</span>
+                                          </div>
+                                          <button type="button" data-nav="proof" class="btn-action-outline px-2 py-1 rounded-lg text-[11px] shrink-0">Wdróż →</button>
+                                        </div>
+                                      `
+                                      )
+                                      .join('')}
+                                  </div>
+                                `
+                            }
+                          </div>
+                        `
+                        : ''
+                    }
+                  </article>
+                `;
+              })
+              .join('')}
+          </div>
+        </section>
+
+        <!-- DETAILED AREA ANALYSIS CARD (MATCHING REFERENCE SCREENSHOT ROWS 1:1) -->
+        <section class="exec-card p-5 sm:p-6 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold text-[#0F172A]">Szczegółowa analiza obszarów audytu GDN</h2>
+              <p class="text-xs text-[#64748B] mt-0.5">Kliknij dowolny obszar, aby rozwinąć rekomendacje wdrożeniowe, lub otwórz pełny widok strefy.</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <div class="aero-tab-track">
+                <button type="button" data-area-filter="all" class="aero-tab px-2.5 py-1 text-xs ${startAreaFilter === 'all' ? 'active' : ''}">Wszystkie (${areaStatsAll.length})</button>
+                <button type="button" data-area-filter="alerts" class="aero-tab px-2.5 py-1 text-xs ${startAreaFilter === 'alerts' ? 'active' : ''}">Z uwagami</button>
+                <button type="button" data-area-filter="recurring" class="aero-tab px-2.5 py-1 text-xs ${startAreaFilter === 'recurring' ? 'active' : ''}">Powtarzalne</button>
+              </div>
+              <button type="button" data-nav="map" class="btn-action-outline px-3 py-1.5 rounded-lg text-xs">🗺 Mapa Obiektu</button>
+            </div>
+          </div>
+
+          <div class="space-y-2.5">
+            ${filteredAreas
+              .map((area) => {
+                const isExpanded = expandedStartZoneId === area.zone.id;
+                const latestZoneAudit = area.audits[0];
+                const zoneCapaList = area.openCapa.slice(0, 3);
+                return `
+                  <div class="border border-[#E2E8F0] rounded-xl bg-white overflow-hidden">
+                    <div
+                      data-toggle-area="${area.zone.id}"
+                      class="px-4 py-3.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-3 cursor-pointer hover:bg-[#F8FAFC] transition-colors"
+                    >
+                      <div class="flex items-center gap-3 min-w-[220px] flex-1">
+                        <span class="text-xs text-[#94A3B8]">${isExpanded ? '⌄' : '›'}</span>
+                        <span class="w-8 h-8 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[#475569] flex items-center justify-center shrink-0">
+                          ${area.zone.icon}
+                        </span>
+                        <div class="min-w-0">
+                          <div class="text-sm font-semibold text-[#0F172A] truncate">${escapeHtml(area.zone.name)}</div>
+                          <div class="text-[11px] text-[#64748B] truncate">${escapeHtml(area.zone.defaultManager)}</div>
+                        </div>
+                      </div>
+
+                      <div class="flex items-center gap-3 flex-wrap">
+                        <span class="px-2.5 py-1 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-mono font-semibold text-[#0F172A]">
+                          Wynik: ${(area.avgScore / 10).toFixed(1)}
+                        </span>
+                        <span class="${area.statusMeta.cls} px-2.5 py-0.5 rounded-full text-[11px] font-semibold">
+                          ${escapeHtml(area.statusMeta.label)}
+                        </span>
+                        <div class="hidden xl:block w-16 h-6">
+                          ${renderSpark(area.trend, '#60A5FA')}
+                        </div>
+                        <div class="hidden sm:flex items-center gap-2 w-28">
+                          <div class="flex-1 h-1.5 rounded-full bg-[#E2E8F0] overflow-hidden">
+                            <div class="h-full bg-[#60A5FA] rounded-full" style="width:${area.avgScore}%"></div>
+                          </div>
+                          <span class="font-mono text-xs text-[#475569] w-8 text-right">${area.avgScore}%</span>
+                        </div>
                         <button
                           type="button"
-                          data-action="launch-template"
-                          data-template-id="${tpl.id}"
-                          class="btn-led-primary flex-1 py-2.5 px-3.5 rounded-xl text-xs"
+                          data-nav="zone"
+                          data-zone="${area.zone.id}"
+                          class="btn-action-outline px-3 py-1.5 rounded-lg text-xs shrink-0"
                         >
-                          ✈ Uruchom
+                          Szczegóły
                         </button>
-                        <button
-                          type="button"
-                          data-action="edit-template"
-                          data-template-id="${tpl.id}"
-                          class="btn-action-outline py-2.5 px-3 rounded-xl text-xs"
-                          title="Edytuj pytania szablonu"
-                        >
-                          ✎ Edytuj
-                        </button>
+                      </div>
+                    </div>
+
+                    ${
+                      isExpanded
+                        ? `
+                          <div class="px-4 py-4 bg-[#F8FAFC] border-t border-[#E2E8F0] space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                              <span class="text-xs font-semibold text-[#0F172A]">Otwarte rekomendacje i wdrożenia (${area.openCapa.length})</span>
+                              <div class="flex items-center gap-2">
+                                <button type="button" data-action="start-zone-audit" data-zone-id="${area.zone.id}" class="btn-primary-flat px-3 py-1.5 rounded-lg text-xs">✈ Rozpocznij audyt w strefie</button>
+                                ${
+                                  latestZoneAudit
+                                    ? `<button type="button" data-action="open-reports-center" data-audit-id="${latestZoneAudit.id}" class="btn-action-outline px-3 py-1.5 rounded-lg text-xs">One-Pager PDF</button>`
+                                    : ''
+                                }
+                              </div>
+                            </div>
+                            ${
+                              zoneCapaList.length === 0
+                                ? `<p class="text-xs text-[#15803D] font-medium">✓ Brak zaległych niezgodności — wszystkie punkty w strefie zweryfikowane.</p>`
+                                : `<div class="space-y-2">${zoneCapaList
+                                    .map(
+                                      (c) => `
+                                      <div class="bg-white border border-[#E2E8F0] rounded-lg px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                                        <div>
+                                          <span class="font-semibold text-[#0F172A]">${escapeHtml(c.title)}</span>
+                                          <span class="block text-[11px] text-[#64748B]">${escapeHtml(c.remediation)}</span>
+                                        </div>
+                                        <button type="button" data-nav="proof" class="btn-action-outline px-2.5 py-1 rounded-lg text-[11px] shrink-0">Proof of Fix →</button>
+                                      </div>
+                                    `
+                                    )
+                                    .join('')}</div>`
+                            }
+                          </div>
+                        `
+                        : ''
+                    }
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+        </section>
+
+        <!-- MULTI-TYPE AUDIT LIBRARY (LEAN 5S 5x5, SECURITY, BHP/EHS, ISO 9001, OPS) -->
+        <section class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold text-[#0F172A]">Biblioteka typów i szablonów audytowych GDN</h2>
+              <p class="text-xs text-[#64748B]">Wybierz typ kontroli (w tym pełny 25-pytaniowy standard Lean / 5S 5×5) i uruchom lub edytuj pytania.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="aero-tab-track">
+                <button type="button" data-start-type="all" class="aero-tab px-2.5 py-1 text-[11px] ${startAuditTypeFilter === 'all' ? 'active' : ''}">Polecane</button>
+                ${(AUDIT_TYPES || [])
+                  .map((at) => `<button type="button" data-start-type="${at.id}" class="aero-tab px-2.5 py-1 text-[11px] ${startAuditTypeFilter === at.id ? 'active' : ''}">${escapeHtml(at.badge)}</button>`)
+                  .join('')}
+              </div>
+              <button type="button" data-nav="builder" class="text-xs font-semibold text-[#3B82F6] hover:underline cursor-pointer">Edytor →</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            ${filteredTemplates
+              .map((tpl) => {
+                const zone = getZone(tpl.zoneId);
+                const tMeta = getAuditTypeMeta(tpl.auditType || (tpl.is5S ? 'lean5s' : 'ops'));
+                return `
+                  <div class="exec-card exec-card-hoverable p-4 flex flex-col justify-between">
+                    <div>
+                      <div class="flex items-center justify-between gap-2 mb-2.5">
+                        <button type="button" data-nav="zone" data-zone="${zone.id}" class="w-8 h-8 rounded-lg bg-[#EFF6FF] border border-[#DBEAFE] text-[#2563EB] flex items-center justify-center cursor-pointer">${zone.icon}</button>
+                        <span class="${tMeta.colorCls} text-[10px] font-semibold px-2 py-0.5 rounded-full">${escapeHtml(tMeta.badge)}</span>
+                      </div>
+                      <h3 class="text-xs font-bold text-[#0F172A] leading-snug">${escapeHtml(tpl.name)}</h3>
+                      <p class="text-[11px] text-[#64748B] mt-1 line-clamp-2">${escapeHtml(tpl.shortDesc)}</p>
+                    </div>
+                    <div class="mt-4 pt-2.5 border-t border-[#E2E8F0] space-y-2">
+                      <div class="font-mono text-[10px] text-[#64748B]">${escapeHtml(tpl.code)} • ${tpl.items.length} pkt</div>
+                      <div class="flex items-center gap-1.5">
+                        <button type="button" data-action="launch-template" data-template-id="${tpl.id}" class="btn-primary-flat flex-1 py-1.5 px-2.5 rounded-lg text-[11px]">✈ Uruchom</button>
+                        <button type="button" data-action="edit-template" data-template-id="${tpl.id}" class="btn-action-outline py-1.5 px-2.5 rounded-lg text-[11px]" title="Edytuj pytania">✎</button>
                       </div>
                     </div>
                   </div>
@@ -933,179 +1809,109 @@
           </div>
         </section>
 
-        <!-- TWO OPERATIONAL COLUMNS: UPCOMING SCHEDULE & INTERACTIVE AUDIT EXPLORER -->
-        <section class="grid grid-cols-1 lg:grid-cols-12 gap-7">
-          <!-- Nearest Scheduled Audits -->
-          <div class="lg:col-span-5 exec-card p-6 sm:p-7 flex flex-col justify-between">
-            <div>
-              <div class="flex items-center justify-between pb-4 mb-5 border-b border-fly-line">
-                <div>
-                  <span class="text-[10px] font-mono font-bold uppercase tracking-[0.15em] text-fly-muted">Harmonogram Zmianowy</span>
-                  <h2 class="text-base sm:text-lg font-extrabold text-fly-ink mt-0.5">Najbliższe zaplanowane audyty</h2>
-                </div>
-                <button type="button" data-nav="calendar" class="text-xs font-bold text-fly-hover hover:underline cursor-pointer">
-                  Kalendarz →
-                </button>
-              </div>
-
-              <div class="space-y-3">
-                ${
-                  upcoming3.length === 0
-                    ? `
-                      <div class="py-10 text-center">
-                        <p class="text-sm font-semibold text-fly-muted">Brak zaplanowanych audytów w harmonogramie.</p>
-                        <button type="button" data-action="open-schedule-modal" class="mt-3 text-xs font-bold text-fly-hover hover:underline cursor-pointer">+ Zaplanuj audyt</button>
-                      </div>
-                    `
-                    : upcoming3
-                        .map((item) => {
-                          const zone = getZone(item.zoneId);
-                          return `
-                            <div class="aero-tile p-4 flex items-center justify-between gap-4">
-                              <div class="min-w-0 space-y-1">
-                                <div class="flex items-center gap-2 flex-wrap">
-                                  <span class="text-xs font-mono font-semibold text-fly-ink">${escapeHtml(formatHumanDate(item.date))}</span>
-                                  <span class="text-xs font-mono font-semibold px-2 py-0.5 rounded-md bg-[#F0F9FF] border border-[#DBEAFE] text-[#0284C7]">${escapeHtml(item.time)}</span>
-                                  ${
-                                    item.recurrence && item.recurrence !== 'none'
-                                      ? `<span class="text-[10px] font-mono font-medium text-fly-muted">↻ Cykliczny</span>`
-                                      : ''
-                                  }
-                                </div>
-                                <h3 class="text-sm font-bold text-fly-ink truncate">${escapeHtml(item.templateName)}</h3>
-                                <p class="text-xs text-[#334155] truncate">
-                                  ${escapeHtml(zone.name)} • <span class="font-mono font-semibold text-fly-ink">${escapeHtml(item.location)}</span>
-                                </p>
+        <!-- SCHEDULE & INTERACTIVE PROTOCOL ARCHIVE -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-5 exec-card p-5 space-y-3">
+            <div class="flex items-center justify-between pb-2 border-b border-[#E2E8F0]">
+              <h2 class="text-sm font-bold text-[#0F172A]">Najbliższe zaplanowane audyty</h2>
+              <button type="button" data-nav="calendar" class="text-xs font-semibold text-[#3B82F6] hover:underline cursor-pointer">Kalendarz →</button>
+            </div>
+            <div class="space-y-2.5">
+              ${
+                upcoming3.length === 0
+                  ? `<p class="text-xs text-[#64748B] py-4 text-center">Brak zaplanowanych audytów.</p>`
+                  : upcoming3
+                      .map((item) => {
+                        const zone = getZone(item.zoneId);
+                        return `
+                          <div class="aero-tile p-3 flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                              <div class="flex items-center gap-1.5 text-[11px] font-mono text-[#64748B]">
+                                <span>${escapeHtml(formatHumanDate(item.date))}</span>
+                                <span class="px-1.5 py-0.5 rounded bg-[#EFF6FF] text-[#2563EB] font-semibold">${escapeHtml(item.time)}</span>
                               </div>
-
-                              <button
-                                type="button"
-                                data-action="launch-scheduled"
-                                data-schedule-id="${item.id}"
-                                class="btn-led-primary shrink-0 px-4 py-2.5 rounded-xl text-xs"
-                              >
-                                ✈ Uruchom
-                              </button>
+                              <p class="text-xs font-bold text-[#0F172A] truncate mt-0.5">${escapeHtml(item.templateName)}</p>
+                              <p class="text-[11px] text-[#64748B] truncate">${escapeHtml(zone.shortName)} • ${escapeHtml(item.location)}</p>
                             </div>
-                          `;
-                        })
-                        .join('')
-                }
-              </div>
+                            <button type="button" data-action="launch-scheduled" data-schedule-id="${item.id}" class="btn-primary-flat px-3 py-1.5 rounded-lg text-xs shrink-0">Uruchom</button>
+                          </div>
+                        `;
+                      })
+                      .join('')
+              }
             </div>
           </div>
 
-          <!-- Interactive Filterable Audit & Report Registry -->
-          <div id="start-audit-explorer" class="lg:col-span-7 exec-card p-6 sm:p-7 flex flex-col justify-between">
-            <div class="space-y-4">
-              <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-fly-line">
-                <div>
-                  <span class="text-[10px] font-mono font-bold uppercase tracking-[0.15em] text-fly-muted">Archiwum &amp; Wyszukiwarka Protokołów</span>
-                  <h2 class="text-base sm:text-lg font-extrabold text-fly-ink mt-0.5">Ostatnie audyty i raporty (${filteredAudits.length}/${allAuditsSorted.length})</h2>
-                </div>
-                <input
-                  id="start-search-input"
-                  type="search"
-                  value="${escapeHtml(startFilter.query)}"
-                  placeholder="Szukaj samolotu, gate, nr..."
-                  class="px-3 py-1.5 rounded-xl bg-white border border-[#DBEAFE] text-xs font-semibold text-fly-ink focus:outline-none focus:ring-2 focus:ring-fly-sky w-full sm:w-52"
-                />
-              </div>
-
-              <!-- Zone & Status Filter Pills -->
-              <div class="flex flex-wrap items-center gap-1.5">
-                <button type="button" data-start-zone="all" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${startFilter.zoneId === 'all' ? 'bg-fly-ink text-white border-fly-ink' : 'bg-white text-fly-muted border-[#DBEAFE]'}">Wszystkie strefy</button>
-                ${ZONES.map((z) => `<button type="button" data-start-zone="${z.id}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${startFilter.zoneId === z.id ? 'bg-fly-ink text-white border-fly-ink' : 'bg-white text-fly-muted border-[#DBEAFE] hover:text-fly-ink'}">${escapeHtml(z.shortName)}</button>`).join('')}
-              </div>
-
-              <div class="space-y-3">
-                ${
-                  filteredAudits.length === 0
-                    ? `
-                      <div class="py-10 text-center aero-tile-subtle">
-                        <p class="text-sm font-bold text-fly-ink">Brak wyników dla wybranego filtra.</p>
-                        <button type="button" id="start-reset-filters" class="mt-2 btn-action-outline px-3 py-1.5 rounded-lg text-xs">Pokaż wszystkie audyty</button>
+          <div id="start-audit-explorer" class="lg:col-span-7 exec-card p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E2E8F0]">
+              <h2 class="text-sm font-bold text-[#0F172A]">Ostatnie audyty i raporty PDF (${filteredAudits.length})</h2>
+              <input id="start-search-input" type="search" value="${escapeHtml(startFilter.query)}" placeholder="Szukaj protokołu, bramki..." class="px-3 py-1 rounded-lg bg-white border border-[#E2E8F0] text-xs focus:outline-none focus:border-[#60A5FA]" />
+            </div>
+            <div class="space-y-2.5">
+              ${filteredAudits
+                .slice(0, 3)
+                .map((audit) => {
+                  const zone = getZone(audit.zoneId);
+                  const scoreBadge = audit.score >= 90 ? 'status-ok' : audit.score >= 80 ? 'status-info' : 'status-alert';
+                  return `
+                    <div data-open-audit-detail="${audit.id}" class="aero-tile row-interactive p-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                          <span class="font-mono text-[11px] font-semibold text-[#475569]">${escapeHtml(audit.id)}</span>
+                          <span class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-full ${scoreBadge}">${audit.score}%</span>
+                        </div>
+                        <p class="text-xs font-bold text-[#0F172A] truncate mt-0.5">${escapeHtml(audit.templateName)}</p>
+                        <p class="text-[11px] text-[#64748B] truncate">${escapeHtml(zone.shortName)} • ${escapeHtml(audit.location)}${audit.auditorDepartment ? ` • Dział: ${escapeHtml(audit.auditorDepartment)}` : ''}</p>
                       </div>
-                    `
-                    : filteredAudits
-                        .slice(0, 4)
-                        .map((audit) => {
-                          const zone = getZone(audit.zoneId);
-                          const photosCount = countAuditPhotos(audit);
-                          const scoreBadge =
-                            audit.score >= 90
-                              ? 'status-ok'
-                              : audit.score >= 80
-                              ? 'status-warn'
-                              : 'status-alert';
-                          return `
-                            <div data-open-audit-detail="${audit.id}" class="aero-tile row-interactive p-4 space-y-3" title="Kliknij wiersz, aby otworzyć szczegóły punktów i dodać notatkę">
-                              <div class="flex items-start justify-between gap-3">
-                                <div class="min-w-0">
-                                  <div class="flex items-center gap-2 flex-wrap">
-                                    <span class="text-[11px] font-mono font-semibold text-[#334155]">${escapeHtml(audit.id)}</span>
-                                    <span class="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md ${scoreBadge}">${audit.score}%</span>
-                                    ${
-                                      photosCount > 0
-                                        ? `<span class="text-[10px] font-mono font-medium px-2 py-0.5 rounded-md bg-[#F8FAFC] border border-[#DBEAFE] text-[#334155]">📷 ${photosCount} zdj.</span>`
-                                        : ''
-                                    }
-                                  </div>
-                                  <h3 class="text-sm font-bold text-fly-ink truncate mt-1">${escapeHtml(audit.templateName)}</h3>
-                                  <p class="text-xs text-[#64748B] truncate">
-                                    ${escapeHtml(zone.shortName)} • <span class="font-mono">${escapeHtml(audit.location)}</span> • <span class="font-mono">${escapeHtml(formatShortDateTime(audit.completedAt))}</span>
-                                  </p>
-                                </div>
-
-                                <button
-                                  type="button"
-                                  data-action="open-reports-center"
-                                  data-audit-id="${audit.id}"
-                                  class="btn-action-outline shrink-0 px-3 py-1.5 rounded-lg text-xs"
-                                >
-                                  One-Pager / Raporty
-                                </button>
-                              </div>
-
-                              <div class="pt-2 border-t border-slate-200/60 flex flex-wrap items-center gap-2">
-                                <button
-                                  type="button"
-                                  data-action="download-board-pdf"
-                                  data-audit-id="${audit.id}"
-                                  class="btn-executive-dark flex-1 py-1.5 px-3 rounded-lg text-[11px] text-center"
-                                >
-                                  ⬇ PDF dla Zarządu
-                                </button>
-                                <button
-                                  type="button"
-                                  data-action="download-manager-pdf"
-                                  data-audit-id="${audit.id}"
-                                  class="btn-led-primary flex-1 py-1.5 px-3 rounded-lg text-[11px] text-center"
-                                >
-                                  ⬇ PDF dla Kierownika
-                                </button>
-                              </div>
-                            </div>
-                          `;
-                        })
-                        .join('')
-                }
-              </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" data-action="open-reports-center" data-audit-id="${audit.id}" class="btn-action-outline px-2.5 py-1.5 rounded-lg text-[11px]">Podgląd</button>
+                        <button type="button" data-action="download-board-pdf" data-audit-id="${audit.id}" class="btn-executive-dark px-2.5 py-1.5 rounded-lg text-[11px]">PDF Zarząd</button>
+                      </div>
+                    </div>
+                  `;
+                })
+                .join('')}
             </div>
           </div>
         </section>
       </div>
     `;
 
-    // Interactive bindings on Start view
+    document.getElementById('start-dept-filter')?.addEventListener('change', (e) => {
+      startDeptFilter = e.target.value;
+      renderStartView(container);
+      showToast(startDeptFilter === 'all' ? 'Widok: wszystkie działy audytujące.' : `Filtr działu: ${startDeptFilter}.`, 'info');
+    });
+
+    container.querySelectorAll('[data-start-type]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        startAuditTypeFilter = btn.getAttribute('data-start-type');
+        renderStartView(container);
+      });
+    });
+
+    container.querySelectorAll('[data-area-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        startAreaFilter = btn.getAttribute('data-area-filter');
+        renderStartView(container);
+      });
+    });
+
+    container.querySelectorAll('[data-toggle-area]').forEach((row) => {
+      row.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        const zId = row.getAttribute('data-toggle-area');
+        expandedStartZoneId = expandedStartZoneId === zId ? null : zId;
+        renderStartView(container);
+      });
+    });
+
     container.querySelectorAll('[data-start-kpi]').forEach((card) => {
       card.addEventListener('click', () => {
         const nextStatus = card.getAttribute('data-start-kpi');
-        startFilter.status = startFilter.status === nextStatus && nextStatus !== 'all' ? 'all' : nextStatus;
+        startFilter.status = nextStatus;
         renderStartView(container);
         document.getElementById('start-audit-explorer')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        const labels = { all: 'Wszystkie protokoły', alerts: 'Audyty wymagające uwagi', photos: 'Audyty z dokumentacją zdjęciową' };
-        showToast(`Filtr widoku: ${labels[startFilter.status] || 'Wszystkie'}.`, 'info');
       });
     });
 
@@ -1122,16 +1928,32 @@
       }
     });
 
-    container.querySelectorAll('[data-start-zone]').forEach((btn) => {
+    container.querySelectorAll('[data-zone-kpi-select]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        startFilter.zoneId = btn.getAttribute('data-start-zone');
+        const zId = btn.getAttribute('data-zone-id');
+        const dId = btn.getAttribute('data-dept-id');
+        if (expandedZoneKpi.zoneId === zId && expandedZoneKpi.deptId === dId) {
+          expandedZoneKpi = { zoneId: null, deptId: null };
+        } else {
+          expandedZoneKpi = { zoneId: zId, deptId: dId };
+        }
         renderStartView(container);
       });
     });
 
-    container.querySelector('#start-reset-filters')?.addEventListener('click', () => {
-      startFilter = { query: '', zoneId: 'all', status: 'all' };
-      renderStartView(container);
+    container.querySelectorAll('[data-zone-card-toggle]').forEach((hdr) => {
+      hdr.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        const zId = hdr.getAttribute('data-zone-card-toggle');
+        if (expandedZoneKpi.zoneId === zId) {
+          expandedZoneKpi = { zoneId: null, deptId: null };
+        } else {
+          const kpis = getZoneDepartmentKpis(getZone(zId));
+          const lowest = kpis.length ? [...kpis].sort((a, b) => a.score - b.score)[0] : null;
+          expandedZoneKpi = { zoneId: zId, deptId: lowest ? lowest.id : null };
+        }
+        renderStartView(container);
+      });
     });
 
     container.querySelectorAll('[data-open-audit-detail]').forEach((row) => {
@@ -1514,6 +2336,7 @@
         renderZoneView(container, zoneId);
       });
     });
+
     container.querySelectorAll('[data-open-audit-detail]').forEach((row) => {
       row.addEventListener('click', (e) => {
         if (e.target.closest('button')) return;
@@ -1564,325 +2387,604 @@
     return compareState.selectedZones.length > 0 ? compareState.selectedZones : [ZONES[0].id];
   }
 
-  function renderCompareView(container) {
-    destroyCompareCharts();
-    const activeZoneIds = getActiveCompareZoneIds();
-    const activeStats = activeZoneIds.map((id) => computeZoneStats(id));
+  function getDeptMeta(deptId) {
+    return DEPARTMENTS_PALETTE.find((d) => d.id === deptId) || DEPARTMENTS_PALETTE[3];
+  }
 
-    const airportAvg = Math.round(activeStats.reduce((a, s) => a + s.avgScore, 0) / activeStats.length);
-    const bestZone = [...activeStats].sort((a, b) => b.avgScore - a.avgScore)[0];
-    const focusZone = [...activeStats].sort((a, b) => a.avgScore - b.avgScore)[0];
-    const totalOpenCapa = activeStats.reduce((a, s) => a + s.openCapa.length, 0);
+  function addMinutesToTimeStr(timeStr, minsToAdd = 90) {
+    const [hh, mm] = String(timeStr || '09:00').split(':').map(Number);
+    const total = (Number.isFinite(hh) ? hh : 9) * 60 + (Number.isFinite(mm) ? mm : 0) + minsToAdd;
+    const clamped = ((total % 1440) + 1440) % 1440;
+    return `${String(Math.floor(clamped / 60)).padStart(2, '0')}:${String(clamped % 60).padStart(2, '0')}`;
+  }
 
-    container.innerHTML = `
-      <div class="animate-view space-y-8">
-        <!-- Executive Header -->
-        <section class="exec-card p-7 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div class="space-y-1.5">
-            <span class="text-[11px] font-mono uppercase tracking-[0.16em] text-fly-hover font-bold">Analityka Zarządcza • Port Lotniczy Gdańsk</span>
-            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-fly-ink">Porównanie Stref Operacyjnych</h1>
-            <p class="text-sm text-fly-muted">Benchmarking bezpieczeństwa, odchyleń FOD / 5S / BHP / AVSEC oraz dyscypliny terminowej SLA.</p>
-          </div>
+  function formatScheduledTitle(entry, zone, dept) {
+    if (entry.title) return entry.title;
+    const zShort = (zone && zone.shortName ? zone.shortName : 'GDN').replace(/\s*\(5S\)/i, '').toUpperCase();
+    if (entry.zoneId === 'kissfly' && dept.id === 'lean') return 'AUDYT LEAN STREFY KISS & FLY';
+    return `${dept.auditPrefix} — ${zShort}`;
+  }
 
-          <div class="aero-tab-track self-start">
-            <button
-              type="button"
-              data-compare-mode="all"
-              class="aero-tab px-4 py-2 text-xs ${compareState.mode === 'all' ? 'active' : ''}"
-            >
-              Wszystkie strefy (${ZONES.length})
-            </button>
-            <button
-              type="button"
-              data-compare-mode="pair"
-              class="aero-tab px-4 py-2 text-xs ${compareState.mode === 'pair' ? 'active' : ''}"
-            >
-              Strefa A vs Strefa B
-            </button>
-            <button
-              type="button"
-              data-compare-mode="custom"
-              class="aero-tab px-4 py-2 text-xs ${compareState.mode === 'custom' ? 'active' : ''}"
-            >
-              Wybór własny
-            </button>
-          </div>
-        </section>
+  function showDonutTooltip(e, targetEl) {
+    let tip = document.getElementById('flyau-donut-tooltip');
+    if (!tip) {
+      tip = document.createElement('div');
+      tip.id = 'flyau-donut-tooltip';
+      document.body.appendChild(tip);
+    }
+    const zoneName = targetEl.getAttribute('data-donut-zone-name') || '';
+    const deptName = targetEl.getAttribute('data-donut-dept-name') || '';
+    const color = targetEl.getAttribute('data-donut-color') || '#3B82F6';
+    const score = Number(targetEl.getAttribute('data-donut-score') || 0);
+    const missing = Number(targetEl.getAttribute('data-donut-missing') || 0);
+    const openCnt = Number(targetEl.getAttribute('data-donut-open') || 0);
 
-        <!-- Executive Summary Ribbon (Interactive) -->
-        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          <div id="cmp-kpi-avg" class="exec-card exec-card-interactive p-5 flex items-center justify-between">
-            <div>
-              <span class="text-[10px] font-bold uppercase tracking-wider text-fly-muted">Średnia zgodność zestawienia</span>
-              <span class="text-xs text-[#334155] block mt-1.5">Kliknij, aby porównać wszystkie</span>
-            </div>
-            <div class="kpi-chrome-pill">
-              <span class="kpi-chrome-pill-inner px-3.5 py-2 font-mono text-2xl font-semibold text-fly-ink">${airportAvg}%</span>
-            </div>
+    tip.innerHTML = `
+      <div class="p-3 space-y-2">
+        <div class="flex items-center justify-between gap-2 border-b border-[#F1F5F9] pb-1.5">
+          <span class="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F172A]">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${escapeHtml(color)};"></span>
+            <span>${escapeHtml(deptName)}</span>
+          </span>
+          <span class="font-mono text-xs font-bold text-[#0F172A]">${score}%</span>
+        </div>
+        <div class="text-[11px] text-[#475569] space-y-1">
+          <div class="flex items-center justify-between gap-3">
+            <span>Strefa:</span>
+            <span class="font-semibold text-[#0F172A]">${escapeHtml(zoneName)}</span>
           </div>
-          <div data-nav="zone" data-zone="${bestZone.zone.id}" class="exec-card exec-card-interactive p-5">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-fly-muted">Lider zgodności</span>
-            <span class="text-base font-extrabold text-fly-ink block mt-2 truncate">${escapeHtml(bestZone.zone.shortName)} <span class="font-mono text-[#059669]">(${bestZone.avgScore}%)</span></span>
+          <div class="flex items-center justify-between gap-3">
+            <span>Brakuje do standardu:</span>
+            <span class="font-mono font-bold ${missing > 0 ? 'text-[#DC2626]' : 'text-[#15803D]'}">${missing}%</span>
           </div>
-          <div data-nav="zone" data-zone="${focusZone.zone.id}" class="exec-card exec-card-interactive p-5">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-fly-muted">Obszar priorytetowy</span>
-            <span class="text-base font-extrabold text-fly-ink block mt-2 truncate">${escapeHtml(focusZone.zone.shortName)} <span class="font-mono text-[#0284C7]">(${focusZone.avgScore}%)</span></span>
+          <div class="flex items-center justify-between gap-3">
+            <span>Otwarte niezgodności:</span>
+            <span class="font-mono font-semibold text-[#0F172A]">${openCnt}</span>
           </div>
-          <div id="cmp-kpi-capa" class="exec-card exec-card-interactive p-5">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-fly-muted">Łącznie aktywnych CAPA</span>
-            <span class="font-mono text-3xl font-semibold text-fly-ink block mt-1.5">${totalOpenCapa}</span>
-          </div>
-        </section>
+        </div>
+        <div class="pt-1 border-t border-[#F1F5F9] text-[10px] font-semibold text-[#3B82F6]">
+          Kliknij, aby przefiltrować wykaz braków ↓
+        </div>
+      </div>
+    `;
+    const pad = 14;
+    const tipRect = tip.getBoundingClientRect();
+    let left = e.clientX + 16;
+    let top = e.clientY + 14;
+    if (left + tipRect.width > window.innerWidth - pad) left = e.clientX - tipRect.width - 14;
+    if (top + tipRect.height > window.innerHeight - pad) top = e.clientY - tipRect.height - 12;
+    tip.style.left = `${Math.max(pad, left)}px`;
+    tip.style.top = `${Math.max(pad, top)}px`;
+  }
 
-        ${
-          compareState.mode === 'pair'
-            ? `
-              <section class="exec-card p-6 flex flex-col sm:flex-row items-center gap-4">
-                <div class="w-full sm:flex-1">
-                  <label class="block text-[11px] font-bold uppercase tracking-wider text-fly-muted mb-1.5">Strefa A</label>
-                  <select id="compare-select-a" class="w-full px-4 py-3 rounded-xl bg-slate-50 border border-fly-line text-sm font-bold text-fly-ink focus:outline-none focus:ring-2 focus:ring-fly-sky">
-                    ${ZONES.map((z) => `<option value="${z.id}" ${z.id === compareState.zoneA ? 'selected' : ''}>${escapeHtml(z.name)}</option>`).join('')}
-                  </select>
-                </div>
-                <div class="px-3 py-1.5 rounded-lg bg-fly-ink text-[#9AD4F5] text-xs font-mono font-bold mt-4">VS</div>
-                <div class="w-full sm:flex-1">
-                  <label class="block text-[11px] font-bold uppercase tracking-wider text-fly-muted mb-1.5">Strefa B</label>
-                  <select id="compare-select-b" class="w-full px-4 py-3 rounded-xl bg-slate-50 border border-fly-line text-sm font-bold text-fly-ink focus:outline-none focus:ring-2 focus:ring-fly-sky">
-                    ${ZONES.map((z) => `<option value="${z.id}" ${z.id === compareState.zoneB ? 'selected' : ''}>${escapeHtml(z.name)}</option>`).join('')}
-                  </select>
-                </div>
-              </section>
-            `
-            : compareState.mode === 'custom'
-            ? `
-              <section class="exec-card p-5 flex flex-wrap items-center gap-2.5">
-                <span class="text-xs font-bold text-fly-muted mr-2">Porównywane strefy:</span>
-                ${ZONES.map((z) => {
-                  const checked = compareState.selectedZones.includes(z.id);
-                  return `
-                    <button
-                      type="button"
-                      data-toggle-compare-zone="${z.id}"
-                      class="px-3.5 py-2 rounded-xl text-xs font-bold transition-colors border ${
-                        checked ? 'bg-fly-ink text-white border-fly-ink' : 'bg-slate-50 text-fly-muted border-slate-200 hover:text-fly-ink'
-                      }"
-                    >
-                      ${checked ? '✓ ' : ''}${escapeHtml(z.shortName)}
-                    </button>
-                  `;
-                }).join('')}
-              </section>
-            `
-            : ''
+  function hideDonutTooltip() {
+    document.getElementById('flyau-donut-tooltip')?.remove();
+  }
+
+  function computeZoneDeptAnalytics() {
+    const zonesList = CORE_ANALYTICS_ZONE_IDS.map((id) => getZone(id)).filter(Boolean);
+    const zoneAnalytics = zonesList.map((zone) => {
+      const segments = DEPARTMENTS_PALETTE.map((dept) => {
+        const allItems = state.capa.filter(
+          (c) => c.zoneId === zone.id && (c.deptId || inferDeptIdFromAuditOrCapa(c)) === dept.id
+        );
+        const openItems = allItems.filter((c) => c.status !== 'verified' && c.status !== 'closed');
+        const verifiedItems = allItems.filter((c) => c.status === 'verified' || c.status === 'closed');
+        const openWeightSum = openItems.reduce((acc, c) => acc + Number(c.weightPct || 10), 0);
+
+        const matchingAudits = [...state.audits]
+          .filter((a) => a.zoneId === zone.id && (a.deptId || inferDeptIdFromAuditOrCapa(a)) === dept.id)
+          .sort((a, b) => new Date(b.completedAt) - new Date(a.completedAt));
+        const newestUserAudit = matchingAudits.find((a) => !String(a.id).startsWith('GDN-AUD-2026-09'));
+
+        let score;
+        if (newestUserAudit) {
+          const auditOpenFails = openItems.filter((c) => c.auditRef === newestUserAudit.id);
+          const verifiedFromAudit = verifiedItems.filter((c) => c.auditRef === newestUserAudit.id);
+          const bonus = verifiedFromAudit.reduce((acc, c) => acc + Number(c.weightPct || 8), 0);
+          score = Math.max(38, Math.min(100, Math.round(Number(newestUserAudit.score || 100) + (auditOpenFails.length === 0 ? 100 - Number(newestUserAudit.score || 100) : bonus))));
+        } else {
+          score = Math.max(38, Math.min(100, 100 - openWeightSum));
         }
 
-        <!-- Charts Grid -->
-        <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div class="exec-card p-6 sm:p-7">
-            <div class="mb-5">
-              <span class="text-[10px] font-mono font-bold uppercase tracking-widest text-fly-muted">Wskaźnik Jakości</span>
-              <h2 class="text-base font-extrabold text-fly-ink">Średni wynik zgodności (%)</h2>
-            </div>
-            <div class="h-64">
-              <canvas id="chart-compliance"></canvas>
-            </div>
-          </div>
+        const missingPct = Math.max(0, 100 - score);
+        return {
+          deptId: dept.id,
+          deptName: dept.name,
+          shortName: dept.shortName,
+          color: dept.color,
+          softBg: dept.softBg,
+          softBorder: dept.softBorder,
+          textColor: dept.textColor,
+          score,
+          missingPct,
+          openCount: openItems.length,
+          verifiedCount: verifiedItems.length,
+          openItems,
+          allItems
+        };
+      });
 
-          <div class="exec-card p-6 sm:p-7">
-            <div class="mb-5">
-              <span class="text-[10px] font-mono font-bold uppercase tracking-widest text-fly-muted">Dyscyplina Harmonogramu</span>
-              <h2 class="text-base font-extrabold text-fly-ink">Terminowość realizacji audytów (%)</h2>
-            </div>
-            <div class="h-64">
-              <canvas id="chart-timeliness"></canvas>
-            </div>
-          </div>
+      const overallScore = segments.length
+        ? Math.round(segments.reduce((sum, s) => sum + s.score, 0) / segments.length)
+        : 100;
+      const totalOpen = segments.reduce((sum, s) => sum + s.openCount, 0);
 
-          <div class="exec-card p-6 sm:p-7 lg:col-span-2">
-            <div class="mb-5">
-              <span class="text-[10px] font-mono font-bold uppercase tracking-widest text-fly-muted">Profil Ryzyka Operacyjnego</span>
-              <h2 class="text-base font-extrabold text-fly-ink">Rozkład niezgodności wg kategorii (FOD / 5S / BHP / AVSEC)</h2>
-            </div>
-            <div class="h-72">
-              <canvas id="chart-categories"></canvas>
-            </div>
+      return {
+        zone,
+        segments,
+        overallScore,
+        totalOpen
+      };
+    });
+
+    const deptRankings = DEPARTMENTS_PALETTE.map((dept) => {
+      const segs = zoneAnalytics.map((za) => za.segments.find((s) => s.deptId === dept.id)).filter(Boolean);
+      const avgScore = segs.length ? Math.round(segs.reduce((a, s) => a + s.score, 0) / segs.length) : 100;
+      const openCount = segs.reduce((a, s) => a + s.openCount, 0);
+      const lowestZone = zoneAnalytics
+        .map((za) => ({ zone: za.zone, seg: za.segments.find((s) => s.deptId === dept.id) }))
+        .sort((a, b) => (a.seg?.score || 0) - (b.seg?.score || 0))[0];
+      return { dept, avgScore, openCount, lowestZone };
+    });
+
+    const allDeficiencies = [];
+    zoneAnalytics.forEach((za) => {
+      za.segments.forEach((seg) => {
+        seg.allItems.forEach((item) => {
+          allDeficiencies.push({
+            ...item,
+            zone: za.zone,
+            dept: getDeptMeta(seg.deptId),
+            weightPct: Number(item.weightPct || 10),
+            isOpen: item.status !== 'verified' && item.status !== 'closed'
+          });
+        });
+      });
+    });
+
+    allDeficiencies.sort((a, b) => {
+      if (a.isOpen !== b.isOpen) return a.isOpen ? -1 : 1;
+      return b.weightPct - a.weightPct;
+    });
+
+    return { zoneAnalytics, deptRankings, allDeficiencies };
+  }
+
+  function renderCompareView(container) {
+    hideFloatingOverlays();
+    destroyCompareCharts();
+    const ent = window.FlyAuEnterprise;
+    const { zoneAnalytics, deptRankings, allDeficiencies } = computeZoneDeptAnalytics();
+
+    const airportAvg = Math.round(zoneAnalytics.reduce((a, z) => a + z.overallScore, 0) / Math.max(1, zoneAnalytics.length));
+    const bestZone = [...zoneAnalytics].sort((a, b) => b.overallScore - a.overallScore)[0];
+    const focusZone = [...zoneAnalytics].sort((a, b) => a.overallScore - b.overallScore)[0];
+    const totalOpenDef = allDeficiencies.filter((d) => d.isOpen).length;
+
+    const filteredDeficiencies = allDeficiencies.filter((d) => {
+      if (analyticsFilter.zoneId !== 'all' && d.zoneId !== analyticsFilter.zoneId) return false;
+      if (analyticsFilter.deptId !== 'all' && d.dept.id !== analyticsFilter.deptId) return false;
+      if (analyticsFilter.status === 'open' && !d.isOpen) return false;
+      if (analyticsFilter.status === 'verified' && d.isOpen) return false;
+      return true;
+    });
+
+    container.innerHTML = `
+      <div class="animate-view space-y-6">
+        <!-- Header & Color Legend -->
+        <section class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <span class="text-[11px] font-mono uppercase tracking-[0.14em] text-[#3B82F6] font-semibold">Statystyki Stref × Działy • Port Lotniczy Gdańsk (GDN)</span>
+            <h1 class="text-2xl sm:text-[26px] font-bold tracking-tight text-[#0F172A] mt-0.5">
+              Analiza Stref Lotniska (Każdy dział audytuje każdą strefę)
+            </h1>
+            <p class="text-sm text-[#64748B] mt-1">
+              Najedź kursorem na dowolny kolorowy fragment kółka, aby zobaczyć wynik działu oraz ile brakuje do 100%, lub kliknij, aby przefiltrować braki.
+            </p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" data-action="start-new-audit" class="btn-primary-flat px-4 py-2 rounded-xl text-xs inline-flex items-center gap-1.5">
+              <span>+</span>
+              <span>Nowy audyt</span>
+            </button>
           </div>
         </section>
 
-        <!-- Executive Matrix Table -->
-        <section class="exec-card overflow-hidden">
-          <div class="px-6 py-5 border-b border-fly-line">
-            <h2 class="text-base font-extrabold text-fly-ink">Macierz porównawcza stref i odpowiedzialności kierowniczej</h2>
+        ${ent ? ent.renderDepartmentLegend(DEPARTMENTS_PALETTE, analyticsFilter.deptId, 'data-an-dept') : ''}
+
+        <!-- Top 4 KPI Summary Cards -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="exec-card p-5 flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-semibold text-[#64748B]">Średnia zgodność GDN (5 stref)</span>
+              <div class="font-mono text-2xl font-bold text-[#0F172A] mt-1">${airportAvg}%</div>
+            </div>
+            ${ent ? ent.renderFlatDonutGauge(airportAvg, '#60A5FA', 58, '#DBEAFE') : ''}
           </div>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
-              <thead>
-                <tr class="bg-slate-50 border-b border-fly-line text-[11px] font-bold uppercase tracking-wider text-fly-muted">
-                  <th class="py-3.5 px-6">Strefa / Kierownik</th>
-                  <th class="py-3.5 px-6">Poziom zgodności</th>
-                  <th class="py-3.5 px-6">Terminowość</th>
-                  <th class="py-3.5 px-6">FOD</th>
-                  <th class="py-3.5 px-6">5S</th>
-                  <th class="py-3.5 px-6">BHP</th>
-                  <th class="py-3.5 px-6">Otwarte CAPA</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-slate-200/70 text-sm">
-                ${activeStats
-                  .map(
-                    (s) => `
-                    <tr data-nav="zone" data-zone="${s.zone.id}" class="row-interactive">
-                      <td class="py-4 px-6">
-                        <div class="font-extrabold text-fly-ink">${escapeHtml(s.zone.name)}</div>
-                        <div class="text-xs text-fly-muted">${escapeHtml(s.zone.defaultManager)}</div>
-                      </td>
-                      <td class="py-4 px-6">
-                        <div class="flex items-center gap-3">
-                          <span class="font-mono font-extrabold text-fly-ink w-11">${s.avgScore}%</span>
-                          <div class="w-24 h-2 bg-slate-100 rounded-full overflow-hidden">
-                            <div class="h-full ${s.avgScore >= 90 ? 'bg-[#0284C7]' : 'bg-fly-ink'} rounded-full" style="width:${s.avgScore}%"></div>
+          <div data-an-zone="${bestZone.zone.id}" class="exec-card exec-card-interactive p-5">
+            <span class="text-[11px] font-semibold text-[#64748B]">Lider spośród 5 stref</span>
+            <span class="text-sm font-bold text-[#0F172A] block mt-1.5 truncate">${escapeHtml(bestZone.zone.shortName)}</span>
+            <span class="status-ok inline-block text-[11px] font-mono font-bold px-2 py-0.5 rounded-full mt-2">${bestZone.overallScore}% zgodności</span>
+          </div>
+          <div data-an-zone="${focusZone.zone.id}" class="exec-card exec-card-interactive p-5">
+            <span class="text-[11px] font-semibold text-[#64748B]">Strefa wymagająca wsparcia</span>
+            <span class="text-sm font-bold text-[#0F172A] block mt-1.5 truncate">${escapeHtml(focusZone.zone.shortName)}</span>
+            <span class="status-warn inline-block text-[11px] font-mono font-bold px-2 py-0.5 rounded-full mt-2">${focusZone.overallScore}% • ${focusZone.totalOpen} braków</span>
+          </div>
+          <div id="an-jump-deficiencies" class="exec-card exec-card-interactive p-5">
+            <span class="text-[11px] font-semibold text-[#64748B]">Łącznie otwartych braków</span>
+            <div class="flex items-baseline justify-between mt-1.5">
+              <span class="font-mono text-2xl font-bold text-[#DC2626]">${totalOpenDef}</span>
+              <span class="text-[11px] font-semibold text-[#3B82F6]">Zobacz wykaz ↓</span>
+            </div>
+            <span class="text-[11px] text-[#64748B] block mt-1">Wszystkie 4 działy w 5 strefach</span>
+          </div>
+        </section>
+
+        <!-- 5 MULTI-SEGMENT DONUT CHARTS FOR GDN ZONES -->
+        <section class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          ${zoneAnalytics
+            .map((za) => {
+              const isZoneFiltered = analyticsFilter.zoneId === za.zone.id;
+              return `
+                <article class="exec-card p-5 space-y-4 ${isZoneFiltered ? 'border-[#3B82F6]' : ''}">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="w-8 h-8 rounded-lg bg-[#EFF6FF] border border-[#DBEAFE] text-[#2563EB] flex items-center justify-center shrink-0">
+                        ${za.zone.icon}
+                      </span>
+                      <div class="min-w-0">
+                        <h2 class="text-sm font-bold text-[#0F172A] truncate">${escapeHtml(za.zone.name)}</h2>
+                        <span class="text-[11px] font-mono text-[#64748B]">${escapeHtml(za.zone.code)} • ${za.totalOpen} otwartych braków</span>
+                      </div>
+                    </div>
+                    <button type="button" data-nav="zone" data-zone="${za.zone.id}" class="btn-action-outline px-2.5 py-1 rounded-lg text-[11px] shrink-0">Strefa →</button>
+                  </div>
+
+                  <div class="flex flex-col sm:flex-row items-center gap-4">
+                    <div class="shrink-0">
+                      ${
+                        ent
+                          ? ent.renderMultiSegmentDonut({
+                              zoneId: za.zone.id,
+                              zoneName: za.zone.shortName,
+                              overallScore: za.overallScore,
+                              segments: za.segments,
+                              size: 148
+                            })
+                          : `<span class="font-mono text-xl font-bold">${za.overallScore}%</span>`
+                      }
+                    </div>
+
+                    <div class="flex-1 w-full grid grid-cols-1 gap-1.5">
+                      ${za.segments
+                        .map((seg) => {
+                          const isCellActive = analyticsFilter.zoneId === za.zone.id && analyticsFilter.deptId === seg.deptId;
+                          return `
+                            <button
+                              type="button"
+                              data-donut-zone="${za.zone.id}"
+                              data-donut-zone-name="${escapeHtml(za.zone.shortName)}"
+                              data-donut-dept-id="${seg.deptId}"
+                              data-donut-dept-name="${escapeHtml(seg.deptName)}"
+                              data-donut-color="${seg.color}"
+                              data-donut-score="${seg.score}"
+                              data-donut-missing="${seg.missingPct}"
+                              data-donut-open="${seg.openCount}"
+                              class="w-full px-2.5 py-1.5 rounded-lg border text-left flex items-center justify-between gap-2 text-xs transition-colors cursor-pointer"
+                              style="background-color:${isCellActive ? seg.softBg : '#F8FAFC'}; border-color:${isCellActive ? seg.color : '#E2E8F0'};"
+                            >
+                              <span class="inline-flex items-center gap-1.5 min-w-0 font-semibold text-[#0F172A]">
+                                <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${seg.color};"></span>
+                                <span class="truncate">${escapeHtml(seg.shortName)}</span>
+                              </span>
+                              <span class="font-mono font-bold shrink-0" style="color:${seg.textColor};">
+                                ${seg.score}%
+                                <span class="text-[10px] font-normal text-[#64748B]">(${seg.openCount})</span>
+                              </span>
+                            </button>
+                          `;
+                        })
+                        .join('')}
+                    </div>
+                  </div>
+                </article>
+              `;
+            })
+            .join('')}
+        </section>
+
+        <!-- CONCRETE DEFICIENCY LIST BY ZONE & DEPARTMENT -->
+        <section id="analytics-deficiencies-section" class="exec-card p-5 sm:p-6 space-y-4">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold text-[#0F172A]">Wykaz braków i niedociągnięć wg Stref i Działów</h2>
+              <p class="text-xs text-[#64748B] mt-0.5">Konkretne braki wykryte podczas audytów — kliknij strefę, dział lub wycinek wykresu kołowego powyżej, aby zawęzić listę.</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <div class="aero-tab-track">
+                <button type="button" data-an-status="open" class="aero-tab px-2.5 py-1 text-xs ${analyticsFilter.status === 'open' ? 'active' : ''}">Otwarte (${totalOpenDef})</button>
+                <button type="button" data-an-status="all" class="aero-tab px-2.5 py-1 text-xs ${analyticsFilter.status === 'all' ? 'active' : ''}">Wszystkie (${allDeficiencies.length})</button>
+                <button type="button" data-an-status="verified" class="aero-tab px-2.5 py-1 text-xs ${analyticsFilter.status === 'verified' ? 'active' : ''}">Zweryfikowane</button>
+              </div>
+              ${
+                analyticsFilter.zoneId !== 'all' || analyticsFilter.deptId !== 'all'
+                  ? `<button type="button" id="an-clear-filters" class="btn-action-outline px-2.5 py-1 rounded-lg text-xs">Wyczyść filtry</button>`
+                  : ''
+              }
+            </div>
+          </div>
+
+          <!-- Filter Chips: Zones -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              data-an-zone="all"
+              class="px-3 py-1 rounded-lg text-xs font-semibold border cursor-pointer ${
+                analyticsFilter.zoneId === 'all' ? 'bg-[#EFF6FF] border-[#60A5FA] text-[#1D4ED8]' : 'bg-white border-[#E2E8F0] text-[#475569] hover:bg-[#F8FAFC]'
+              }"
+            >
+              Wszystkie 5 stref
+            </button>
+            ${zoneAnalytics
+              .map(
+                (za) => `
+                  <button
+                    type="button"
+                    data-an-zone="${za.zone.id}"
+                    class="px-3 py-1 rounded-lg text-xs font-semibold border cursor-pointer ${
+                      analyticsFilter.zoneId === za.zone.id
+                        ? 'bg-[#EFF6FF] border-[#60A5FA] text-[#1D4ED8]'
+                        : 'bg-white border-[#E2E8F0] text-[#475569] hover:bg-[#F8FAFC]'
+                    }"
+                  >
+                    ${escapeHtml(za.zone.shortName)} (${za.totalOpen})
+                  </button>
+                `
+              )
+              .join('')}
+          </div>
+
+          <!-- Concrete Deficiencies List -->
+          ${
+            filteredDeficiencies.length === 0
+              ? `<div class="p-6 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-center text-xs text-[#64748B]">Brak niedociągnięć spełniających wybrane filtry.</div>`
+              : `
+                <div class="divide-y divide-[#E2E8F0] border border-[#E2E8F0] rounded-xl overflow-hidden bg-white">
+                  ${filteredDeficiencies
+                    .map(
+                      (item) => `
+                        <div class="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:bg-[#F8FAFC] transition-colors">
+                          <div class="space-y-1 min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                              <span class="px-2 py-0.5 rounded-md bg-[#F1F5F9] border border-[#E2E8F0] text-[11px] font-bold text-[#0F172A]">
+                                ${escapeHtml(item.zone.shortName)}
+                              </span>
+                              <span
+                                class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border"
+                                style="background-color:${item.dept.softBg}; border-color:${item.dept.softBorder}; color:${item.dept.textColor};"
+                              >
+                                <span class="w-2 h-2 rounded-full" style="background-color:${item.dept.color};"></span>
+                                ${escapeHtml(item.dept.name)}
+                              </span>
+                              <span class="font-mono text-[11px] font-bold ${item.isOpen ? 'text-[#DC2626]' : 'text-[#15803D]'}">
+                                ${item.isOpen ? `Brak: -${item.weightPct}%` : '✓ Usunięto'}
+                              </span>
+                              <span class="${item.isOpen ? 'status-alert' : 'status-ok'} px-2 py-0.5 rounded-full text-[10px] font-semibold">
+                                ${item.isOpen ? 'Wymaga poprawy' : 'Zweryfikowano'}
+                              </span>
+                            </div>
+                            <p class="text-sm font-bold text-[#0F172A]">
+                              ${escapeHtml(item.zone.shortName)} → ${escapeHtml(item.title)}
+                            </p>
+                            <p class="text-xs text-[#475569]">
+                              <span class="font-semibold text-[#0F172A]">Zalecenie:</span> ${escapeHtml(item.remediation)}
+                              <span class="text-[#94A3B8]">• ${escapeHtml(item.location)}</span>
+                            </p>
+                          </div>
+                          <div class="flex items-center gap-2 shrink-0">
+                            <button type="button" data-action="start-zone-audit" data-zone-id="${item.zone.id}" class="btn-action-outline px-2.5 py-1.5 rounded-lg text-[11px]">
+                              ✈ Audytuj strefę
+                            </button>
+                            <button type="button" data-nav="proof" class="btn-primary-flat px-2.5 py-1.5 rounded-lg text-[11px]">
+                              ${item.isOpen ? '✓ Proof of Fix' : 'Podgląd →'}
+                            </button>
                           </div>
                         </div>
-                      </td>
-                      <td class="py-4 px-6 font-mono font-semibold text-slate-700">${s.timeliness}%</td>
-                      <td class="py-4 px-6 font-mono font-bold">${s.failByCategory.FOD}</td>
-                      <td class="py-4 px-6 font-mono font-bold">${s.failByCategory['5S']}</td>
-                      <td class="py-4 px-6 font-mono font-bold">${s.failByCategory.BHP}</td>
-                      <td class="py-4 px-6">
-                        <span class="font-mono text-xs font-extrabold px-2.5 py-1 rounded-lg bg-slate-100 text-fly-ink">${s.openCapa.length}</span>
-                      </td>
-                    </tr>
-                  `
+                      `
+                    )
+                    .join('')}
+                </div>
+              `
+          }
+        </section>
+
+        <!-- DEPARTMENT COMPARISON: RANKING CARDS + 4x5 MATRIX + CHART -->
+        <section class="exec-card p-5 sm:p-6 space-y-5">
+          <div>
+            <h2 class="text-base font-bold text-[#0F172A]">Porównanie działów — Ranking i Macierz 4 Działy × 5 Stref</h2>
+            <p class="text-xs text-[#64748B] mt-0.5">Zestawienie średnich wyników każdego działu we wszystkich strefach GDN. Kliknij dowolną komórkę, aby zobaczyć jej braki.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            ${deptRankings
+              .map(
+                (r) => `
+                  <button
+                    type="button"
+                    data-an-dept="${r.dept.id}"
+                    class="text-left p-4 rounded-xl border transition-colors cursor-pointer bg-white hover:bg-[#F8FAFC]"
+                    style="border-color:${analyticsFilter.deptId === r.dept.id ? r.dept.color : '#E2E8F0'};"
+                  >
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="inline-flex items-center gap-1.5 text-xs font-bold" style="color:${r.dept.textColor};">
+                        <span class="w-2.5 h-2.5 rounded-full" style="background-color:${r.dept.color};"></span>
+                        ${escapeHtml(r.dept.shortName)}
+                      </span>
+                      <span class="font-mono text-base font-bold text-[#0F172A]">${r.avgScore}%</span>
+                    </div>
+                    <div class="w-full h-1.5 rounded-full bg-[#F1F5F9] overflow-hidden mt-2.5">
+                      <div class="h-full rounded-full" style="width:${r.avgScore}%; background-color:${r.dept.color};"></div>
+                    </div>
+                    <div class="mt-2 flex items-center justify-between text-[11px] text-[#64748B]">
+                      <span>Otwarte braki: <strong class="text-[#0F172A]">${r.openCount}</strong></span>
+                      ${r.lowestZone ? `<span class="truncate max-w-[125px]">Min: ${escapeHtml(r.lowestZone.zone.shortName)}</span>` : ''}
+                    </div>
+                  </button>
+                `
+              )
+              .join('')}
+          </div>
+
+          <div class="overflow-x-auto border border-[#E2E8F0] rounded-xl">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                  <th class="py-3 px-4">Strefa Lotniska GDN</th>
+                  <th class="py-3 px-4 text-center">Średnia strefy</th>
+                  ${DEPARTMENTS_PALETTE.map(
+                    (d) => `
+                      <th class="py-3 px-4">
+                        <span class="inline-flex items-center gap-1.5" style="color:${d.textColor};">
+                          <span class="w-2 h-2 rounded-full" style="background-color:${d.color};"></span>
+                          ${escapeHtml(d.shortName)}
+                        </span>
+                      </th>
+                    `
+                  ).join('')}
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#E2E8F0] text-xs">
+                ${zoneAnalytics
+                  .map(
+                    (za) => `
+                      <tr class="hover:bg-[#F8FAFC]">
+                        <td class="py-3.5 px-4">
+                          <div class="font-bold text-[#0F172A]">${escapeHtml(za.zone.name)}</div>
+                          <div class="text-[11px] text-[#64748B]">${escapeHtml(za.zone.defaultManager)}</div>
+                        </td>
+                        <td class="py-3.5 px-4 text-center">
+                          <span class="font-mono font-bold px-2.5 py-1 rounded-lg bg-[#EFF6FF] border border-[#DBEAFE] text-[#1D4ED8]">${za.overallScore}%</span>
+                        </td>
+                        ${za.segments
+                          .map(
+                            (seg) => `
+                              <td class="py-3.5 px-4">
+                                <button
+                                  type="button"
+                                  data-an-cell-zone="${za.zone.id}"
+                                  data-an-cell-dept="${seg.deptId}"
+                                  class="w-full text-left space-y-1 cursor-pointer hover:opacity-80"
+                                >
+                                  <div class="flex items-center justify-between gap-2">
+                                    <span class="font-mono font-bold text-[#0F172A]">${seg.score}%</span>
+                                    <span class="text-[10px] text-[#64748B]">${seg.openCount > 0 ? `${seg.openCount} br.` : 'OK'}</span>
+                                  </div>
+                                  <div class="w-24 h-1.5 rounded-full bg-[#F1F5F9] overflow-hidden">
+                                    <div class="h-full rounded-full" style="width:${seg.score}%; background-color:${seg.color};"></div>
+                                  </div>
+                                </button>
+                              </td>
+                            `
+                          )
+                          .join('')}
+                      </tr>
+                    `
                   )
                   .join('')}
               </tbody>
             </table>
           </div>
+
+          <div class="pt-2">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-[#64748B] mb-3">Porównanie wyników 4 działów w 5 strefach GDN (%)</h3>
+            <div class="h-64">
+              <canvas id="chart-dept-comparison"></canvas>
+            </div>
+          </div>
         </section>
       </div>
     `;
 
-    document.getElementById('cmp-kpi-avg')?.addEventListener('click', () => {
-      compareState.mode = 'all';
-      renderCompareView(container);
-      showToast(`Zestawienie wszystkich stref (${ZONES.length}).`, 'info');
+    // Wire Donut & Pill hover tooltips + click filter
+    container.querySelectorAll('[data-donut-dept-id]').forEach((el) => {
+      el.addEventListener('mouseenter', (e) => showDonutTooltip(e, el));
+      el.addEventListener('mousemove', (e) => showDonutTooltip(e, el));
+      el.addEventListener('mouseleave', hideDonutTooltip);
+      el.addEventListener('click', () => {
+        hideDonutTooltip();
+        analyticsFilter.zoneId = el.getAttribute('data-donut-zone') || 'all';
+        analyticsFilter.deptId = el.getAttribute('data-donut-dept-id') || 'all';
+        analyticsFilter.status = 'open';
+        renderCompareView(container);
+        document.getElementById('analytics-deficiencies-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
     });
 
-    document.getElementById('cmp-kpi-capa')?.addEventListener('click', () => {
-      openOpenCapaSummaryModal(activeZoneIds);
-    });
-
-    container.querySelectorAll('[data-compare-mode]').forEach((btn) => {
+    container.querySelectorAll('[data-an-dept]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        compareState.mode = btn.getAttribute('data-compare-mode');
+        const nextDept = btn.getAttribute('data-an-dept');
+        analyticsFilter.deptId = analyticsFilter.deptId === nextDept ? 'all' : nextDept;
         renderCompareView(container);
       });
     });
 
-    document.getElementById('compare-select-a')?.addEventListener('change', (e) => {
-      compareState.zoneA = e.target.value;
-      renderCompareView(container);
-    });
-    document.getElementById('compare-select-b')?.addEventListener('change', (e) => {
-      compareState.zoneB = e.target.value;
-      renderCompareView(container);
-    });
-
-    container.querySelectorAll('[data-toggle-compare-zone]').forEach((btn) => {
+    container.querySelectorAll('[data-an-zone]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const zId = btn.getAttribute('data-toggle-compare-zone');
-        if (compareState.selectedZones.includes(zId)) {
-          if (compareState.selectedZones.length > 1) {
-            compareState.selectedZones = compareState.selectedZones.filter((id) => id !== zId);
-          }
-        } else {
-          compareState.selectedZones.push(zId);
-        }
+        const nextZone = btn.getAttribute('data-an-zone');
+        analyticsFilter.zoneId = analyticsFilter.zoneId === nextZone && nextZone !== 'all' ? 'all' : nextZone;
         renderCompareView(container);
       });
     });
 
+    container.querySelectorAll('[data-an-status]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        analyticsFilter.status = btn.getAttribute('data-an-status');
+        renderCompareView(container);
+      });
+    });
+
+    container.querySelectorAll('[data-an-cell-zone]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        analyticsFilter.zoneId = btn.getAttribute('data-an-cell-zone');
+        analyticsFilter.deptId = btn.getAttribute('data-an-cell-dept');
+        analyticsFilter.status = 'all';
+        renderCompareView(container);
+        document.getElementById('analytics-deficiencies-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+
+    document.getElementById('an-clear-filters')?.addEventListener('click', () => {
+      analyticsFilter = { zoneId: 'all', deptId: 'all', status: 'open' };
+      renderCompareView(container);
+    });
+
+    document.getElementById('an-jump-deficiencies')?.addEventListener('click', () => {
+      analyticsFilter.status = 'open';
+      document.getElementById('analytics-deficiencies-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    // Grouped Chart.js Department Comparison
     if (typeof window.Chart !== 'undefined') {
-      const labels = activeStats.map((s) => s.zone.shortName);
-      const commonFont = { family: "'Plus Jakarta Sans', 'Inter', sans-serif", size: 12, weight: '600' };
-
-      const ctx1 = document.getElementById('chart-compliance');
-      if (ctx1) {
+      const ctx = document.getElementById('chart-dept-comparison');
+      if (ctx) {
+        const commonFont = { family: "'Plus Jakarta Sans', 'Inter', sans-serif", size: 11, weight: '600' };
         compareState.charts.push(
-          new window.Chart(ctx1, {
+          new window.Chart(ctx, {
             type: 'bar',
             data: {
-              labels,
-              datasets: [
-                {
-                  label: 'Zgodność (%)',
-                  data: activeStats.map((s) => s.avgScore),
-                  backgroundColor: activeStats.map((_, i) => (i % 2 === 0 ? '#38BDF8' : '#94A3B8')),
-                  borderRadius: 10,
-                  maxBarThickness: 46
-                }
-              ]
-            },
-            options: {
-              responsive: true,
-              maintainAspectRatio: false,
-              plugins: { legend: { display: false } },
-              scales: {
-                y: { min: 0, max: 100, grid: { color: '#DBEAFE' }, ticks: { font: commonFont, color: '#64748B', callback: (v) => `${v}%` } },
-                x: { grid: { display: false }, ticks: { font: commonFont, color: '#0F172A' } }
-              }
-            }
-          })
-        );
-      }
-
-      const ctx2 = document.getElementById('chart-timeliness');
-      if (ctx2) {
-        compareState.charts.push(
-          new window.Chart(ctx2, {
-            type: 'bar',
-            data: {
-              labels,
-              datasets: [
-                {
-                  label: 'Terminowość SLA (%)',
-                  data: activeStats.map((s) => s.timeliness),
-                  backgroundColor: '#7DD3FC',
-                  hoverBackgroundColor: '#0284C7',
-                  borderColor: '#38BDF8',
-                  borderWidth: 1,
-                  borderRadius: 10,
-                  maxBarThickness: 34
-                }
-              ]
-            },
-            options: {
-              indexAxis: 'y',
-              responsive: true,
-              maintainAspectRatio: false,
-              plugins: { legend: { display: false } },
-              scales: {
-                x: { min: 60, max: 100, grid: { color: '#DBEAFE' }, ticks: { font: commonFont, color: '#64748B', callback: (v) => `${v}%` } },
-                y: { grid: { display: false }, ticks: { font: commonFont, color: '#0F172A' } }
-              }
-            }
-          })
-        );
-      }
-
-      const ctx3 = document.getElementById('chart-categories');
-      if (ctx3) {
-        compareState.charts.push(
-          new window.Chart(ctx3, {
-            type: 'bar',
-            data: {
-              labels,
-              datasets: [
-                { label: 'FOD', data: activeStats.map((s) => s.failByCategory.FOD), backgroundColor: '#0F172A', borderRadius: 6, maxBarThickness: 24 },
-                { label: '5S', data: activeStats.map((s) => s.failByCategory['5S']), backgroundColor: '#0284C7', borderRadius: 6, maxBarThickness: 24 },
-                { label: 'BHP', data: activeStats.map((s) => s.failByCategory.BHP), backgroundColor: '#7DD3FC', borderRadius: 6, maxBarThickness: 24 },
-                { label: 'AVSEC', data: activeStats.map((s) => s.failByCategory.AVSEC), backgroundColor: '#94A3B8', borderRadius: 6, maxBarThickness: 24 }
-              ]
+              labels: zoneAnalytics.map((za) => za.zone.shortName),
+              datasets: DEPARTMENTS_PALETTE.map((dept) => ({
+                label: dept.shortName,
+                data: zoneAnalytics.map((za) => {
+                  const seg = za.segments.find((s) => s.deptId === dept.id);
+                  return seg ? seg.score : 0;
+                }),
+                backgroundColor: dept.color,
+                borderRadius: 6,
+                maxBarThickness: 22
+              }))
             },
             options: {
               responsive: true,
@@ -1895,7 +2997,7 @@
                 }
               },
               scales: {
-                y: { beginAtZero: true, ticks: { stepSize: 1, font: commonFont, color: '#64748B' }, grid: { color: '#DBEAFE' } },
+                y: { min: 40, max: 100, ticks: { font: commonFont, color: '#64748B', callback: (v) => `${v}%` }, grid: { color: '#E2E8F0' } },
                 x: { grid: { display: false }, ticks: { font: commonFont, color: '#0F172A' } }
               }
             }
@@ -1914,7 +3016,134 @@
     return dt;
   }
 
+  function hideCalendarEventPopover() {
+    document.getElementById('cal-event-popover')?.remove();
+  }
+
+  function scheduleHideCalendarEventPopover() {
+    if (calPopoverHideTimer) clearTimeout(calPopoverHideTimer);
+    calPopoverHideTimer = setTimeout(() => {
+      hideCalendarEventPopover();
+    }, 220);
+  }
+
+  function showCalendarEventPopover(entry, anchorEl) {
+    if (calPopoverHideTimer) {
+      clearTimeout(calPopoverHideTimer);
+      calPopoverHideTimer = null;
+    }
+    let pop = document.getElementById('cal-event-popover');
+    if (!pop) {
+      pop = document.createElement('div');
+      pop.id = 'cal-event-popover';
+      document.body.appendChild(pop);
+    }
+
+    const zone = getZone(entry.zoneId);
+    const dept = getDeptMeta(entry.deptId || inferDeptIdFromAuditOrCapa(entry));
+    const title = formatScheduledTitle(entry, zone, dept);
+    const endTime = entry.endTime || addMinutesToTimeStr(entry.time, 90);
+    const done = entry.status === 'completed';
+
+    pop.innerHTML = `
+      <div class="overflow-hidden rounded-[14px]">
+        <div class="h-1.5 w-full" style="background-color:${dept.color};"></div>
+        <div class="p-4 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <span
+              class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border"
+              style="background-color:${dept.softBg}; border-color:${dept.softBorder}; color:${dept.textColor};"
+            >
+              <span class="w-2 h-2 rounded-full" style="background-color:${dept.color};"></span>
+              ${escapeHtml(dept.name)}
+            </span>
+            <span class="${done ? 'status-ok' : 'status-info'} px-2 py-0.5 rounded-full text-[10px] font-semibold">
+              ${done ? 'Zrealizowano' : 'Zaplanowany'}
+            </span>
+          </div>
+
+          <div>
+            <h4 class="text-sm font-bold text-[#0F172A] leading-snug">${escapeHtml(title)}</h4>
+            <p class="text-[11px] text-[#64748B] mt-0.5 truncate">${escapeHtml(entry.templateName)}</p>
+          </div>
+
+          <div class="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3 space-y-1.5 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[#64748B]">Godzina:</span>
+              <span class="font-mono font-bold text-[#0F172A]">${escapeHtml(entry.time)} – ${escapeHtml(endTime)} LT</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[#64748B]">Strefa lotniska:</span>
+              <span class="font-semibold text-[#0F172A] text-right">${escapeHtml(zone.shortName)}</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[#64748B]">Lokalizacja:</span>
+              <span class="font-medium text-[#334155] text-right truncate max-w-[175px]">${escapeHtml(entry.location)}</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[#64748B]">Audytor:</span>
+              <span class="font-semibold text-[#0F172A] text-right truncate max-w-[175px]">${escapeHtml(entry.auditor)}</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 pt-0.5">
+            ${
+              !done
+                ? `<button type="button" id="cal-pop-start-btn" class="btn-primary-flat flex-1 py-2 px-3 rounded-xl text-xs inline-flex items-center justify-center gap-1.5"><span>✈</span><span>Rozpocznij audyt</span></button>`
+                : `<span class="flex-1 text-center py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-semibold text-[#15803D]">✓ Audyt zakończony</span>`
+            }
+            <button type="button" id="cal-pop-del-btn" title="Usuń z harmonogramu" class="btn-action-outline px-3 py-2 rounded-xl text-xs text-[#DC2626] hover:bg-[#FEF2F2]">
+              Usuń
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // Position smartly near tile within viewport
+    const rect = anchorEl.getBoundingClientRect();
+    const popRect = pop.getBoundingClientRect();
+    const pad = 12;
+    let left = rect.right + 10;
+    if (left + popRect.width > window.innerWidth - pad) {
+      left = rect.left - popRect.width - 10;
+    }
+    if (left < pad) {
+      left = Math.max(pad, Math.min(rect.left, window.innerWidth - popRect.width - pad));
+    }
+    let top = rect.top - 8;
+    if (top + popRect.height > window.innerHeight - pad) {
+      top = window.innerHeight - popRect.height - pad;
+    }
+    pop.style.left = `${left}px`;
+    pop.style.top = `${Math.max(pad, top)}px`;
+
+    pop.onmouseenter = () => {
+      if (calPopoverHideTimer) {
+        clearTimeout(calPopoverHideTimer);
+        calPopoverHideTimer = null;
+      }
+    };
+    pop.onmouseleave = scheduleHideCalendarEventPopover;
+
+    document.getElementById('cal-pop-start-btn')?.addEventListener('click', () => {
+      hideCalendarEventPopover();
+      openAuditStudio({ scheduleId: entry.id, zoneId: entry.zoneId, templateId: entry.templateId });
+    });
+
+    document.getElementById('cal-pop-del-btn')?.addEventListener('click', () => {
+      hideCalendarEventPopover();
+      state.scheduled = state.scheduled.filter((s) => s.id !== entry.id);
+      saveState();
+      renderSidebar();
+      renderCurrentView();
+      showToast('Usunięto wpis z kalendarza.');
+    });
+  }
+
   function renderCalendarView(container) {
+    hideFloatingOverlays();
+    const ent = window.FlyAuEnterprise;
     const cursor = calendarState.cursorDate;
     const todayStr = toISODateLocal(new Date());
     const dayNames = ['Pon', 'Wt', 'Śr', 'Czw', 'Pt', 'Sob', 'Ndz'];
@@ -1956,94 +3185,95 @@
     }
 
     container.innerHTML = `
-      <div class="animate-view space-y-7">
-        <section class="exec-card p-7 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div class="space-y-1.5">
-            <span class="text-[11px] font-mono uppercase tracking-[0.16em] text-fly-hover font-bold">Harmonogram Operacyjny • EPGD</span>
-            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-fly-ink">Kalendarz Audytów</h1>
-            <p class="text-sm text-fly-muted">Planowanie obchodów jednorazowych oraz automatycznych cykli zmianowych, tygodniowych i miesięcznych.</p>
+      <div class="animate-view space-y-5">
+        <section class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <span class="text-[11px] font-mono uppercase tracking-[0.14em] text-[#3B82F6] font-semibold">Harmonogram Operacyjny • Port Lotniczy Gdańsk (GDN)</span>
+            <h1 class="text-2xl sm:text-[26px] font-bold tracking-tight text-[#0F172A] mt-0.5">Kalendarz Audytów</h1>
+            <p class="text-sm text-[#64748B] mt-1">Najedź kursorem na kafelek audytu lub kliknij go, aby podejrzeć szczegóły i kliknąć „Rozpocznij audyt”.</p>
           </div>
 
-          <div class="flex flex-wrap items-center gap-3">
+          <div class="flex flex-wrap items-center gap-2.5 shrink-0">
             <div class="aero-tab-track">
-              <button type="button" data-cal-mode="month" class="aero-tab px-3.5 py-2 text-xs ${
+              <button type="button" data-cal-mode="month" class="aero-tab px-3.5 py-1.5 text-xs ${
                 calendarState.mode === 'month' ? 'active' : ''
               }">Miesiąc</button>
-              <button type="button" data-cal-mode="week" class="aero-tab px-3.5 py-2 text-xs ${
+              <button type="button" data-cal-mode="week" class="aero-tab px-3.5 py-1.5 text-xs ${
                 calendarState.mode === 'week' ? 'active' : ''
               }">Tydzień</button>
             </div>
 
-            <button type="button" data-action="open-schedule-modal" class="btn-led-primary inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm">
+            <button type="button" data-action="open-schedule-modal" class="btn-primary-flat inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs">
               <span>+</span>
               <span>Zaplanuj audyt</span>
             </button>
           </div>
         </section>
 
+        <!-- Color Legend at Top of Calendar -->
+        ${ent ? ent.renderDepartmentLegend(DEPARTMENTS_PALETTE, calendarDeptFilter, 'data-cal-dept') : ''}
+
         <section class="flex items-center justify-between px-1">
-          <h2 class="text-xl font-extrabold text-fly-ink">${escapeHtml(periodLabel)}</h2>
+          <h2 class="text-lg font-bold text-[#0F172A]">${escapeHtml(periodLabel)}</h2>
           <div class="flex items-center gap-2">
-            <button type="button" id="cal-prev" class="btn-action-outline px-3.5 py-2 rounded-xl text-xs">← Poprzedni</button>
-            <button type="button" id="cal-today" class="btn-action-outline px-3.5 py-2 rounded-xl text-xs">Dziś</button>
-            <button type="button" id="cal-next" class="btn-action-outline px-3.5 py-2 rounded-xl text-xs">Następny →</button>
+            <button type="button" id="cal-prev" class="btn-action-outline px-3 py-1.5 rounded-lg text-xs">← Poprzedni</button>
+            <button type="button" id="cal-today" class="btn-action-outline px-3 py-1.5 rounded-lg text-xs">Dziś</button>
+            <button type="button" id="cal-next" class="btn-action-outline px-3 py-1.5 rounded-lg text-xs">Następny →</button>
           </div>
         </section>
 
         <section class="exec-card overflow-hidden">
-          <div class="grid grid-cols-7 border-b border-fly-line bg-slate-50">
-            ${dayNames.map((dn) => `<div class="py-3 px-3 text-center text-[11px] font-bold uppercase tracking-wider text-fly-muted">${dn}</div>`).join('')}
+          <div class="grid grid-cols-7 border-b border-[#E2E8F0] bg-[#F8FAFC]">
+            ${dayNames.map((dn) => `<div class="py-2.5 px-3 text-center text-[11px] font-bold uppercase tracking-wider text-[#64748B]">${dn}</div>`).join('')}
           </div>
 
-          <div class="grid grid-cols-7 divide-x divide-y divide-fly-line">
+          <div class="grid grid-cols-7 divide-x divide-y divide-[#E2E8F0]">
             ${gridDays
               .map((cell) => {
-                const dayEntries = state.scheduled.filter((s) => s.date === cell.iso).sort((a, b) => a.time.localeCompare(b.time));
+                const dayEntries = state.scheduled
+                  .filter((s) => s.date === cell.iso)
+                  .filter((s) => calendarDeptFilter === 'all' || (s.deptId || inferDeptIdFromAuditOrCapa(s)) === calendarDeptFilter)
+                  .sort((a, b) => a.time.localeCompare(b.time));
                 const isToday = cell.iso === todayStr;
                 return `
-                  <div class="cal-cell p-2.5 flex flex-col justify-between ${calendarState.mode === 'week' ? 'min-h-[260px]' : ''} ${
-                  !cell.inCurrentMonth ? 'bg-slate-50/60 text-slate-400' : 'bg-white'
+                  <div class="cal-cell p-2 flex flex-col justify-between ${calendarState.mode === 'week' ? 'min-h-[260px]' : ''} ${
+                  !cell.inCurrentMonth ? 'bg-[#F8FAFC] text-[#94A3B8]' : 'bg-white'
                 }">
                     <div>
-                      <div class="flex items-center justify-between mb-2">
+                      <div class="flex items-center justify-between mb-1.5">
                         <span class="text-xs font-mono font-bold ${
                           isToday
-                            ? 'w-6 h-6 rounded-full bg-fly-ink text-[#9AD4F5] flex items-center justify-center'
+                            ? 'w-6 h-6 rounded-full bg-[#3B82F6] text-white flex items-center justify-center'
                             : cell.inCurrentMonth
-                            ? 'text-fly-ink'
-                            : 'text-slate-400'
+                            ? 'text-[#0F172A]'
+                            : 'text-[#94A3B8]'
                         }">${cell.date.getDate()}</span>
-                        <button type="button" data-action="open-schedule-modal" data-prefill-date="${cell.iso}" title="Zaplanuj audyt" class="text-xs text-slate-300 hover:text-fly-hover font-bold px-1">+</button>
+                        <button type="button" data-action="open-schedule-modal" data-prefill-date="${cell.iso}" title="Zaplanuj audyt w tym dniu" class="text-xs text-[#94A3B8] hover:text-[#3B82F6] font-bold px-1 cursor-pointer">+</button>
                       </div>
 
                       <div class="space-y-1.5">
                         ${dayEntries
                           .map((entry) => {
                             const zone = getZone(entry.zoneId);
+                            const dept = getDeptMeta(entry.deptId || inferDeptIdFromAuditOrCapa(entry));
                             const done = entry.status === 'completed';
+                            const title = formatScheduledTitle(entry, zone, dept);
                             return `
-                              <div class="group rounded-[14px] p-2 text-left border ${
-                                done
-                                  ? 'bg-[#F8FAFC] border-[#E2E8F0] text-fly-muted line-through'
-                                  : 'bg-[#F0F9FF] border-[#BAE6FD] hover:border-[#7DD3FC] text-fly-ink'
-                              }">
+                              <div
+                                data-cal-event-id="${entry.id}"
+                                class="cal-event-tile rounded-lg p-2 text-left border ${done ? 'opacity-60 line-through' : ''}"
+                                style="background-color:${done ? '#F8FAFC' : dept.softBg}; border-color:${done ? '#E2E8F0' : dept.softBorder}; border-left: 3px solid ${done ? '#94A3B8' : dept.color};"
+                              >
                                 <div class="flex items-center justify-between gap-1">
-                                  <span class="text-[10px] font-mono font-semibold text-[#0284C7]">${escapeHtml(entry.time)} ${
-                              entry.recurrence && entry.recurrence !== 'none' ? '↻' : ''
-                            }</span>
-                                  ${
-                                    !done
-                                      ? `<button type="button" data-action="delete-scheduled" data-schedule-id="${entry.id}" class="opacity-0 group-hover:opacity-100 text-[11px] text-[#64748B] hover:text-[#DC2626] px-1">×</button>`
-                                      : ''
-                                  }
+                                  <span class="text-[10px] font-mono font-bold" style="color:${done ? '#64748B' : dept.textColor};">
+                                    ${escapeHtml(entry.time)} ${entry.recurrence && entry.recurrence !== 'none' ? '↻' : ''}
+                                  </span>
+                                  <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${done ? '#94A3B8' : dept.color};"></span>
                                 </div>
-                                <p class="text-[11px] font-bold leading-tight truncate mt-0.5">${escapeHtml(zone.shortName)}</p>
-                                <p class="text-[10px] text-[#334155] truncate">${escapeHtml(entry.location)}</p>
-                                ${
-                                  !done
-                                    ? `<button type="button" data-action="launch-scheduled" data-schedule-id="${entry.id}" class="btn-led-primary mt-1.5 w-full py-1 rounded-lg text-[10px]">✈ Uruchom</button>`
-                                    : `<span class="block mt-1 text-[9px] font-mono">Zrealizowano</span>`
-                                }
+                                <p class="text-[10px] font-bold leading-tight uppercase tracking-tight mt-0.5 line-clamp-2 text-[#0F172A]">
+                                  ${escapeHtml(title)}
+                                </p>
+                                <p class="text-[10px] text-[#475569] truncate mt-0.5">${escapeHtml(zone.shortName)}</p>
                               </div>
                             `;
                           })
@@ -2058,6 +3288,26 @@
         </section>
       </div>
     `;
+
+    container.querySelectorAll('[data-cal-dept]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextDept = btn.getAttribute('data-cal-dept');
+        calendarDeptFilter = calendarDeptFilter === nextDept ? 'all' : nextDept;
+        renderCalendarView(container);
+      });
+    });
+
+    container.querySelectorAll('[data-cal-event-id]').forEach((tile) => {
+      const entryId = tile.getAttribute('data-cal-event-id');
+      const entry = state.scheduled.find((s) => s.id === entryId);
+      if (!entry) return;
+      tile.addEventListener('mouseenter', () => showCalendarEventPopover(entry, tile));
+      tile.addEventListener('mouseleave', scheduleHideCalendarEventPopover);
+      tile.addEventListener('click', (e) => {
+        e.stopPropagation();
+        showCalendarEventPopover(entry, tile);
+      });
+    });
 
     container.querySelectorAll('[data-cal-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -2087,10 +3337,14 @@
 
   // ---------- SCHEDULE MODAL ----------
   function openScheduleModal(prefillDate = null, prefillZoneId = null) {
+    hideCalendarEventPopover();
     const modal = document.getElementById('schedule-modal');
     const zoneSelect = document.getElementById('sched-zone');
+    const deptSelect = document.getElementById('sched-dept');
     const tplSelect = document.getElementById('sched-template');
     const dateInput = document.getElementById('sched-date');
+    const timeInput = document.getElementById('sched-time');
+    const endTimeInput = document.getElementById('sched-end-time');
     const locInput = document.getElementById('sched-location');
     const recToggle = document.getElementById('sched-recurring-toggle');
     const recOptions = document.getElementById('sched-recurrence-options');
@@ -2100,26 +3354,45 @@
     zoneSelect.innerHTML = ZONES.map((z) => `<option value="${z.id}">${escapeHtml(z.name)}</option>`).join('');
     if (prefillZoneId) zoneSelect.value = prefillZoneId;
 
-    function syncTemplatesForZone() {
-      const matching = TEMPLATES.filter((t) => t.zoneId === zoneSelect.value);
+    if (deptSelect) {
+      deptSelect.innerHTML = DEPARTMENTS_PALETTE.map((d) => `<option value="${d.id}">${escapeHtml(d.name)}</option>`).join('');
+    }
+
+    function syncTemplatesForZoneAndDept() {
+      const deptId = deptSelect ? deptSelect.value : 'lean';
+      const preferredTpl = resolveTemplateForZoneAndDept(zoneSelect.value, deptId, TEMPLATES);
+      const matching = TEMPLATES.filter((t) => t.zoneId === zoneSelect.value || (preferredTpl && t.id === preferredTpl.id));
       const list = matching.length > 0 ? matching : TEMPLATES;
       tplSelect.innerHTML = list.map((t) => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('');
+      if (preferredTpl) tplSelect.value = preferredTpl.id;
       const selectedTpl = getTemplate(tplSelect.value);
       if (selectedTpl && !locInput.value) locInput.value = selectedTpl.defaultLocation || '';
     }
 
     zoneSelect.onchange = () => {
       locInput.value = '';
-      syncTemplatesForZone();
+      syncTemplatesForZoneAndDept();
     };
+    if (deptSelect) {
+      deptSelect.onchange = () => {
+        syncTemplatesForZoneAndDept();
+      };
+    }
     tplSelect.onchange = () => {
       const selectedTpl = getTemplate(tplSelect.value);
       if (selectedTpl) locInput.value = selectedTpl.defaultLocation || '';
     };
+    if (timeInput && endTimeInput) {
+      timeInput.onchange = () => {
+        endTimeInput.value = addMinutesToTimeStr(timeInput.value, 90);
+      };
+    }
 
     locInput.value = '';
-    syncTemplatesForZone();
+    syncTemplatesForZoneAndDept();
     dateInput.value = prefillDate || toISODateLocal(new Date());
+    if (timeInput) timeInput.value = '09:00';
+    if (endTimeInput) endTimeInput.value = '10:30';
     recToggle.checked = false;
     recOptions.classList.add('hidden');
 
@@ -2150,10 +3423,14 @@
     form?.addEventListener('submit', (e) => {
       e.preventDefault();
       const zoneId = document.getElementById('sched-zone').value;
+      const deptId = document.getElementById('sched-dept')?.value || 'lean';
       const templateId = document.getElementById('sched-template').value;
       const tpl = getTemplate(templateId);
+      const zone = getZone(zoneId);
+      const dept = getDeptMeta(deptId);
       const baseDateStr = document.getElementById('sched-date').value;
-      const time = document.getElementById('sched-time').value || '08:30';
+      const time = document.getElementById('sched-time').value || '09:00';
+      const endTime = document.getElementById('sched-end-time')?.value || addMinutesToTimeStr(time, 90);
       const location = document.getElementById('sched-location').value.trim();
       const auditor = document.getElementById('sched-auditor').value.trim();
       const isRecurring = document.getElementById('sched-recurring-toggle').checked;
@@ -2161,6 +3438,7 @@
 
       if (!baseDateStr || !location || !auditor) return;
 
+      const eventTitle = formatScheduledTitle({ zoneId }, zone, dept);
       const [y, m, d] = baseDateStr.split('-').map(Number);
       const occurrences = recType === 'daily' ? 14 : recType === 'weekly' ? 8 : recType === 'monthly' ? 6 : 1;
       const seriesId = isRecurring ? `SER-${Date.now()}` : null;
@@ -2174,10 +3452,13 @@
         state.scheduled.push({
           id: `SCH-${Date.now()}-${i}`,
           zoneId,
+          deptId,
           templateId,
           templateName: tpl.name,
+          title: eventTitle,
           date: toISODateLocal(dt),
           time,
+          endTime,
           location,
           auditor,
           recurrence: recType,
@@ -2197,6 +3478,21 @@
   // ============================================================================
   // DEDICATED FULL-SCREEN AUDIT INSPECTION STUDIO ("OSOBNY TRYB INSPEKCJI")
   // ============================================================================
+  function persistActiveStudioDraft() {
+    try {
+      if (studio.open && studio.draft) {
+        localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify({
+          activeIndex: studio.activeIndex,
+          mode: studio.mode,
+          draft: studio.draft
+        }));
+      } else {
+        localStorage.removeItem(DRAFT_STORAGE_KEY);
+      }
+      updateOfflineSyncPill();
+    } catch (e) {}
+  }
+
   function openAuditStudio(options = {}) {
     let tpl = options.templateId ? getTemplate(options.templateId) : null;
     if (!tpl && options.zoneId) {
@@ -2213,6 +3509,12 @@
     const activeZoneId = scheduledEntry ? scheduledEntry.zoneId : options.zoneId || tpl.zoneId;
     const activeZone = getZone(activeZoneId);
 
+    const activeUser = window.FlyAuAuth ? window.FlyAuAuth.getCurrentUser() : null;
+    const defaultAuditorLabel = activeUser ? `${activeUser.fullName} (${activeUser.role})` : 'Jan Kowalski (Audytor Wiodący)';
+    const scheduledDeptId = scheduledEntry ? (scheduledEntry.deptId || inferDeptIdFromAuditOrCapa(scheduledEntry)) : null;
+    const resolvedDeptId = scheduledDeptId || inferDeptIdFromAuditOrCapa({ auditType: tpl.auditType, templateName: tpl.name, category: '' });
+    const resolvedDeptMeta = getDeptMeta(resolvedDeptId);
+
     studioListFilter = { query: '', status: 'all', category: 'all', expandedIdx: null };
     studio = {
       open: true,
@@ -2227,10 +3529,16 @@
       draft: {
         scheduleId: scheduledEntry ? scheduledEntry.id : null,
         zoneId: activeZoneId,
+        deptId: resolvedDeptId,
         templateId: tpl.id,
-        location: scheduledEntry ? scheduledEntry.location : tpl.defaultLocation || '',
-        flightReg: 'LO3835 / SP-LVG',
-        auditor: scheduledEntry ? scheduledEntry.auditor : 'M. Kowalski (Lead Duty Ops Auditor)',
+        auditType: tpl.auditType || (tpl.is5S ? 'lean5s' : 'ops'),
+        qrCode: options.qrCode || '',
+        qrHistory: Array.isArray(options.qrHistory) ? options.qrHistory : [],
+        location: options.location || (scheduledEntry ? scheduledEntry.location : tpl.defaultLocation || ''),
+        flightReg: 'GDN T2 • OPS',
+        auditor: scheduledEntry ? scheduledEntry.auditor : defaultAuditorLabel,
+        auditorDepartment: scheduledDeptId ? resolvedDeptMeta.name : (activeUser ? activeUser.department : resolvedDeptMeta.name),
+        auditorRole: activeUser ? activeUser.role : 'Audytor Wiodący',
         receiver: activeZone.defaultManager || '',
         executiveNote: '',
         items: tpl.items.map((it) => ({
@@ -2251,6 +3559,7 @@
       overlay.classList.remove('hidden');
       overlay.classList.add('flex');
       document.body.style.overflow = 'hidden';
+      persistActiveStudioDraft();
       renderAuditStudio();
     }
   }
@@ -2264,6 +3573,7 @@
     }
     stopCameraStream();
     studio.open = false;
+    persistActiveStudioDraft();
     const overlay = document.getElementById('audit-studio-overlay');
     if (overlay) {
       overlay.classList.add('hidden');
@@ -2447,6 +3757,7 @@
     `;
 
     bindStudioEvents(overlay);
+    persistActiveStudioDraft();
     if (preserveScroll) {
       const sc = document.getElementById('studio-scroll-body');
       if (sc) sc.scrollTop = prevScroll;
@@ -2461,6 +3772,24 @@
     const isLast = idx === d.items.length - 1;
     const L = getEvalLabels();
     const pillar = getPillarForCategory(item.category);
+    const recDetector = window.FlyAuEnterprise ? window.FlyAuEnterprise.analyzeRecidivism(state.audits, state.capa) : null;
+    const isRecurringCheckpoint = recDetector ? recDetector.isCheckpointRecurring(d.zoneId, item) : false;
+
+    const qrBannerHtml =
+      d.qrCode && Array.isArray(d.qrHistory) && d.qrHistory.length > 0
+        ? `
+          <div class="rounded-xl border border-[#DBEAFE] bg-[#EFF6FF] px-4 py-3 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-[#2563EB]">QR: ${escapeHtml(d.qrCode)} • OSTATNIE PROBLEMY W TYM MIEJSCU</span>
+              <span class="text-[11px] font-mono text-[#475569]">${escapeHtml(d.location)}</span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              ${d.qrHistory.map((h) => `<span class="text-[11px] bg-white border border-[#DBEAFE] text-[#0F172A] px-2.5 py-1 rounded-lg font-medium">• ${escapeHtml(h.title)}</span>`).join('')}
+            </div>
+          </div>
+        `
+        : '';
+
     const pillarBannerHtml = pillar
       ? `
         <div class="pillar-badge-led rounded-2xl px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -2499,18 +3828,20 @@
       .join('');
 
     return `
+      ${qrBannerHtml}
       ${pillarBannerHtml}
 
       <!-- ACTIVE CHECKPOINT INSPECTION CARD (COMPACT ZERO-SCROLL VIEWPORT FIT) -->
       <section class="exec-card p-5 sm:p-6 space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#DBEAFE]">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E2E8F0]">
           <div class="flex items-center gap-2 flex-wrap">
-            <span class="px-2.5 py-1 rounded-lg bg-fly-ink text-[#BAE6FD] font-mono text-xs font-semibold">
+            <span class="px-2.5 py-1 rounded-lg bg-[#0F172A] text-white font-mono text-xs font-semibold">
               PUNKT ${String(idx + 1).padStart(2, '0')} / ${String(d.items.length).padStart(2, '0')}
             </span>
-            <span class="px-2.5 py-1 rounded-lg bg-[#F0F9FF] border border-[#DBEAFE] text-[#0284C7] font-mono text-xs font-semibold">
+            <span class="px-2.5 py-1 rounded-lg bg-[#EFF6FF] border border-[#DBEAFE] text-[#2563EB] font-mono text-xs font-semibold">
               ${escapeHtml(item.category)}
             </span>
+            ${isRecurringCheckpoint ? `<span class="recidivism-badge px-2.5 py-0.5 rounded-full text-[11px] font-semibold">↻ Problem powtarzalny</span>` : ''}
             <span class="text-[11px] font-mono text-fly-muted">
               • Oceniono ${computeStudioProgress().answered}/${d.items.length}
             </span>
@@ -2648,7 +3979,16 @@
                 data-sim-photo="${idx}"
                 class="btn-action-outline px-3 py-2 rounded-xl text-xs inline-flex items-center gap-1.5"
               >
-                <span>🖼 Ujęcie EPGD</span>
+                <span>🖼 Ujęcie GDN</span>
+              </button>
+
+              <button
+                type="button"
+                data-voice-checkpoint="${idx}"
+                class="btn-action-outline px-3 py-2 rounded-xl text-xs inline-flex items-center gap-1.5"
+                title="Podyktuj notatkę głosową przez mikrofon (Web Speech API)"
+              >
+                <span>🎙 Dyktuj głosowo</span>
               </button>
             </div>
 
@@ -2659,13 +3999,20 @@
                     ${item.photos
                       .map(
                         (src, pIdx) => `
-                        <div class="relative group rounded-xl overflow-hidden border-2 border-white shadow-md w-36 h-24 bg-slate-900">
+                        <div class="relative group rounded-xl overflow-hidden border border-[#E2E8F0] w-40 h-28 bg-slate-900">
                           <img src="${src}" alt="Zdjęcie ${pIdx + 1}" class="w-full h-full object-cover" />
+                          <button
+                            type="button"
+                            data-annot-photo-item="${idx}"
+                            data-annot-photo-idx="${pIdx}"
+                            class="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-md bg-white/95 text-[#0F172A] text-[10px] font-semibold border border-[#E2E8F0] hover:bg-[#EFF6FF] cursor-pointer"
+                            title="Rysuj strzałki, kółka lub zamazanie twarzy (Auto-Blur RODO)"
+                          >✎ Adnotuj / RODO</button>
                           <button
                             type="button"
                             data-del-photo-item="${idx}"
                             data-del-photo-idx="${pIdx}"
-                            class="absolute top-1 right-1 w-5 h-5 rounded-full bg-red-600 text-white text-xs font-bold flex items-center justify-center shadow"
+                            class="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-red-600 text-white text-xs font-bold flex items-center justify-center shadow"
                             title="Usuń zdjęcie"
                           >×</button>
                         </div>
@@ -3452,6 +4799,45 @@
       });
     });
 
+    // Voice-to-Task dictation inside Studio checkpoint
+    overlay.querySelectorAll('[data-voice-checkpoint]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-voice-checkpoint'));
+        const item = d.items[idx];
+        if (!item || !window.FlyAuFieldTools) return;
+        window.FlyAuFieldTools.openVoiceTaskModal({
+          zones: ZONES,
+          defaultZoneId: d.zoneId,
+          checkpointMode: true,
+          onSubmit(payload) {
+            item.note = item.note ? `${item.note} | ${payload.description}` : payload.description;
+            if (!item.remediation) {
+              item.remediation = `Naprawić w strefie ${payload.location} (odp. ${payload.owner}, termin ${payload.dueDate}).`;
+            }
+            item.priority = payload.priority || item.priority;
+            if (!item.status) item.status = 'fail';
+            renderAuditStudio(true);
+            showToast('Dodano notatkę głosową do bieżącego punktu.');
+          }
+        });
+      });
+    });
+
+    // Canvas Photo Annotator + Auto-Blur RODO inside Studio
+    overlay.querySelectorAll('[data-annot-photo-item]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const itemIdx = Number(btn.getAttribute('data-annot-photo-item'));
+        const photoIdx = Number(btn.getAttribute('data-annot-photo-idx'));
+        const item = d.items[itemIdx];
+        if (!item || !item.photos[photoIdx] || !window.FlyAuFieldTools) return;
+        window.FlyAuFieldTools.openPhotoAnnotatorModal(item.photos[photoIdx], (updatedUrl) => {
+          item.photos[photoIdx] = updatedUrl;
+          renderAuditStudio(true);
+          showToast('Zapisano adnotacje i maskowanie RODO na zdjęciu.');
+        });
+      });
+    });
+
     // Delete photo
     overlay.querySelectorAll('[data-del-photo-item]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -3516,15 +4902,20 @@
     const nextNum = 915 + state.audits.length;
     const protocolId = `FAU-EPGD-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
 
+    const curUser = window.FlyAuAuth ? window.FlyAuAuth.getCurrentUser() : null;
     const completedAudit = {
       id: protocolId,
       templateId: tpl.id,
       templateName: tpl.name,
       is5S: !!tpl.is5S,
+      auditType: tpl.auditType || d.auditType || (tpl.is5S ? 'lean5s' : 'ops'),
+      deptId: d.deptId || inferDeptIdFromAuditOrCapa({ auditType: tpl.auditType || d.auditType, auditorDepartment: d.auditorDepartment, templateName: tpl.name }),
       zoneId: d.zoneId,
       location: d.location.trim(),
       flightReg: d.flightReg.trim(),
       auditor: d.auditor.trim(),
+      auditorDepartment: d.auditorDepartment || (curUser && curUser.department) || 'Operacje Terminalowe',
+      auditorRole: d.auditorRole || (curUser && curUser.role) || 'Audytor',
       receiver: d.receiver.trim(),
       executiveNote: d.executiveNote.trim(),
       completedAt: new Date().toISOString(),
@@ -3551,24 +4942,34 @@
       if (sched) sched.status = 'completed';
     }
 
-    // Create concrete CAPA tasks for every failed item
+    // Create concrete CAPA tasks for every failed item (with Proof-of-Fix Before Photo)
     const failedItems = completedAudit.items.filter((it) => it.status === 'fail');
+    const itemWeight = Math.max(4, Math.min(20, Math.round(100 / Math.max(1, completedAudit.items.length))));
     failedItems.forEach((failIt, idx) => {
       const daysToAdd = failIt.priority === 'critical' ? 0 : failIt.priority === 'high' ? 1 : 3;
+      const newCapaId = `CAPA-GDN-${String(105 + state.capa.length + idx).padStart(3, '0')}`;
       state.capa.unshift({
-        id: `CAPA-EPGD-${String(45 + state.capa.length + idx).padStart(3, '0')}`,
+        id: newCapaId,
         zoneId: completedAudit.zoneId,
+        deptId: completedAudit.deptId || inferDeptIdFromAuditOrCapa(completedAudit),
+        weightPct: itemWeight,
         category: failIt.category || 'OPS',
         priority: failIt.priority || 'high',
         title: failIt.note || `Niezgodność: ${failIt.text}`,
         remediation: failIt.remediation || 'Usunąć niezgodność zgodnie ze standardem operacyjnym strefy.',
         owner: completedAudit.receiver,
+        location: completedAudit.location,
         dueDate: toISODateLocal(new Date(Date.now() + daysToAdd * 86400000)),
         auditRef: completedAudit.id,
-        status: 'open'
+        status: 'open',
+        beforePhoto: (failIt.photos && failIt.photos[0]) || '',
+        afterPhoto: ''
       });
     });
 
+    try {
+      localStorage.removeItem(DRAFT_STORAGE_KEY);
+    } catch (e) {}
     saveState();
     closeAuditStudio(true);
     navigate('zone', { zoneId: completedAudit.zoneId });
@@ -3826,6 +5227,7 @@
       zoneId: zone.id,
       quickCard: false,
       is5S: !!from5S,
+      auditType: from5S ? 'lean5s' : 'ops',
       code: from5S ? `5S-${(zone.code || 'NEW').slice(0, 8)}` : `CHK-${(zone.code || 'NEW').slice(0, 8)}`,
       name: from5S ? `Audyt 5S LEAN — ${zone.name}` : `Nowy audyt — ${zone.name}`,
       shortDesc: from5S ? 'Audyt Lean Management 5S: Seiri, Seiton, Seiso, Seiketsu, Shitsuke.' : 'Opis zakresu kontroli.',
@@ -3844,6 +5246,7 @@
     if (v('tb-name')) d.name = v('tb-name').value;
     if (v('tb-code')) d.code = v('tb-code').value;
     if (v('tb-zone')) d.zoneId = v('tb-zone').value;
+    if (v('tb-audit-type')) d.auditType = v('tb-audit-type').value;
     if (v('tb-desc')) d.shortDesc = v('tb-desc').value;
     if (v('tb-duration')) d.durationMin = Number(v('tb-duration').value) || 10;
     if (v('tb-location')) d.defaultLocation = v('tb-location').value;
@@ -3961,6 +5364,10 @@
               </select></div>
             <div><label class="block text-[11px] font-bold uppercase text-fly-muted mb-1">Kod szablonu</label>
               <input id="tb-code" value="${escapeHtml(d.code)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-fly-sky" /></div>
+            <div><label class="block text-[11px] font-bold uppercase text-fly-muted mb-1">Typ audytu</label>
+              <select id="tb-audit-type" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-fly-sky">
+                ${(AUDIT_TYPES || []).map((at) => `<option value="${at.id}" ${(d.auditType || (d.is5S ? 'lean5s' : 'ops')) === at.id ? 'selected' : ''}>${escapeHtml(at.label)}</option>`).join('')}
+              </select></div>
             <div class="sm:col-span-2"><label class="block text-[11px] font-bold uppercase text-fly-muted mb-1">Krótki opis</label>
               <input id="tb-desc" value="${escapeHtml(d.shortDesc)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-fly-sky" /></div>
             <div><label class="block text-[11px] font-bold uppercase text-fly-muted mb-1">Domyślna lokalizacja</label>
@@ -4297,7 +5704,7 @@
       const action = actionBtn.getAttribute('data-action');
 
       if (action === 'start-new-audit') {
-        openAuditStudio();
+        openNewAuditPickerModal();
       } else if (action === 'launch-template') {
         openAuditStudio({ templateId: actionBtn.getAttribute('data-template-id') });
       } else if (action === 'start-zone-audit') {
@@ -4365,12 +5772,48 @@
       }
     });
 
+    document.getElementById('top-qr-btn')?.addEventListener('click', openQrScannerForStudio);
+    document.getElementById('mob-qr-btn')?.addEventListener('click', openQrScannerForStudio);
+    document.getElementById('top-voice-btn')?.addEventListener('click', openVoiceTaskCreator);
+    document.getElementById('mob-voice-btn')?.addEventListener('click', openVoiceTaskCreator);
+    document.getElementById('boardroom-toggle-btn')?.addEventListener('click', () => toggleBoardroomMode());
+
+    document.getElementById('sidebar-global-search')?.addEventListener('input', (e) => {
+      const val = e.target.value;
+      startFilter.query = val;
+      if (currentRoute.view !== 'start') {
+        navigate('start');
+      } else {
+        renderCurrentView();
+      }
+      const inp = document.getElementById('sidebar-global-search');
+      if (inp && document.activeElement !== inp) inp.focus();
+    });
+
     document.getElementById('quick-detail-modal')?.addEventListener('click', (e) => {
       if (e.target.id === 'quick-detail-modal') closeQuickDetailModal();
     });
 
+    document.getElementById('field-modal-root')?.addEventListener('click', (e) => {
+      if (e.target.id === 'field-modal-root') window.FlyAuFieldTools?.closeFieldModal();
+    });
+
     document.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        document.getElementById('sidebar-global-search')?.focus();
+        return;
+      }
       if (e.key === 'Escape') {
+        hideFloatingOverlays();
+        if (!document.getElementById('auth-overlay')?.classList.contains('hidden')) {
+          window.FlyAuAuth?.closeAuthGate();
+          return;
+        }
+        if (!document.getElementById('field-modal-root')?.classList.contains('hidden')) {
+          window.FlyAuFieldTools?.closeFieldModal();
+          return;
+        }
         if (!document.getElementById('camera-modal')?.classList.contains('hidden')) {
           stopCameraStream();
           return;
@@ -4394,6 +5837,10 @@
     bindScheduleModal();
     bindCameraModal();
     initTelemetryBar();
+    updateOfflineSyncPill();
+    window.addEventListener('online', updateOfflineSyncPill);
+    window.addEventListener('offline', updateOfflineSyncPill);
+    renderTopAuthSlot();
     renderSidebar();
     renderCurrentView();
   });

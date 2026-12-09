@@ -521,11 +521,13 @@
     const risk = getRiskAssessment(audit);
     const analyticsBand = renderExecutiveAnalyticsBandHTML(audit, allAudits, true);
 
+    const recDetector = window.FlyAuEnterprise ? window.FlyAuEnterprise.analyzeRecidivism(allAudits, []) : null;
+
     const findingsRows =
       visibleFails.length === 0
         ? `
           <tr>
-            <td colspan="4" style="padding:11px;text-align:center;font-size:10.5px;color:#059669;background:#ECFDF5;font-weight:700;border-bottom:1px solid #A7F3D0;">
+            <td colspan="4" style="padding:11px;text-align:center;font-size:10.5px;color:#15803D;background:#DCFCE7;font-weight:700;border-bottom:1px solid #BBF7D0;">
               ✓ 100% punktów kontrolnych zatwierdzonych — brak niezgodności wymagających działań naprawczych.
             </td>
           </tr>
@@ -533,24 +535,26 @@
         : visibleFails
             .map((it) => {
               const p = getPriorityMeta(it.priority);
-              const issueText = truncateText(it.note || it.text, 92);
-              const actionText = truncateText(it.remediation || 'Wdrożenie działań korygujących wg standardu strefy.', 106);
+              const issueText = truncateText(it.note || it.text, 88);
+              const actionText = truncateText(it.remediation || 'Wdrożenie działań korygujących wg standardu strefy.', 102);
+              const isRecurring = recDetector ? recDetector.isCheckpointRecurring(audit.zoneId, it) : false;
               return `
                 <tr style="border-bottom:1px solid #E2E8F0;">
                   <td style="padding:5px 6px;vertical-align:top;">
-                    <span style="display:inline-block;padding:2px 6px;border-radius:5px;background:#EEF2FF;border:1px solid #C7D2FE;color:#3730A3;font-size:8px;font-weight:800;font-family:'JetBrains Mono',monospace;white-space:nowrap;">${escapeHtml(truncateText(it.category, 14))}</span>
+                    <span style="display:inline-block;padding:2px 6px;border-radius:5px;background:#EFF6FF;border:1px solid #DBEAFE;color:#2563EB;font-size:8px;font-weight:700;font-family:'JetBrains Mono',monospace;white-space:nowrap;">${escapeHtml(truncateText(it.category, 14))}</span>
+                    ${isRecurring ? `<div style="margin-top:3px;"><span style="display:inline-block;padding:1px 5px;border-radius:99px;background:#FEF2F2;border:1px solid #FCA5A5;color:#DC2626;font-size:7px;font-weight:700;white-space:nowrap;">↻ Powtarzalny</span></div>` : ''}
                   </td>
                   <td style="padding:5px 6px;vertical-align:top;font-size:9.5px;color:#0F172A;line-height:1.28;">
                     <div style="font-weight:700;">${escapeHtml(issueText)}</div>
-                    <div style="margin-top:2px;font-size:9px;color:#0284C7;">
+                    <div style="margin-top:2px;font-size:9px;color:#2563EB;">
                       <strong>Kierunek naprawy:</strong> ${escapeHtml(actionText)}
                     </div>
                   </td>
-                  <td style="padding:5px 6px;vertical-align:top;font-size:9px;color:#334155;font-weight:600;line-height:1.25;">
+                  <td style="padding:5px 6px;vertical-align:top;font-size:9px;color:#475569;font-weight:600;line-height:1.25;">
                     ${escapeHtml(truncateText(audit.receiver || 'Kierownik Obszaru', 38))}
                   </td>
                   <td style="padding:5px 6px;vertical-align:top;text-align:right;">
-                    <span style="display:inline-block;padding:2px 5px;border-radius:5px;background:${p.bg};color:${p.text};font-size:7.5px;font-weight:800;white-space:nowrap;">${p.label}</span>
+                    <span style="display:inline-block;padding:2px 5px;border-radius:5px;background:${p.bg};color:${p.text};font-size:7.5px;font-weight:700;white-space:nowrap;">${p.label}</span>
                     <div style="font-size:8px;color:#64748B;margin-top:2px;white-space:nowrap;">${p.sla}</div>
                   </td>
                 </tr>
@@ -569,33 +573,33 @@
 
     return `
       <div class="report-onepager-root" style="width:794px;max-height:1120px;overflow:hidden;box-sizing:border-box;margin:0;padding:12px 24px 14px 24px;background:#FFFFFF;color:#0F172A;font-family:'Plus Jakarta Sans','Inter',Arial,sans-serif;">
-        <!-- Rich Executive Header (Pinned at exact top, zero top gap) -->
-        <table class="report-section" style="width:100%;table-layout:fixed;border-collapse:collapse;margin-top:0;background:linear-gradient(135deg,#0F172A 0%,#1E3A8A 62%,#0284C7 100%);color:#FFFFFF;border-radius:12px;border-bottom:3px solid #9AD4F5;overflow:hidden;break-inside:avoid;page-break-inside:avoid;">
+        <!-- Flat Minimalist Baby Blue Executive Header (Zero top gap) -->
+        <table class="report-section" style="width:100%;table-layout:fixed;border-collapse:collapse;margin-top:0;background:#F8FAFC;color:#0F172A;border:1px solid #E2E8F0;border-top:3px solid #60A5FA;border-radius:12px;overflow:hidden;break-inside:avoid;page-break-inside:avoid;">
           <tr>
             <td style="padding:12px 16px;vertical-align:middle;width:66%;">
               <table style="border-collapse:collapse;">
                 <tr>
-                  <td style="vertical-align:middle;padding-right:11px;">
-                    <div style="width:36px;height:36px;border-radius:9px;background:#9AD4F5;text-align:center;line-height:36px;">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="#0F172A" style="display:inline-block;vertical-align:middle;">
+                  <td style="vertical-align:middle;padding-right:12px;">
+                    <div style="width:36px;height:36px;border-radius:9px;background:#60A5FA;text-align:center;line-height:36px;">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="#FFFFFF" style="display:inline-block;vertical-align:middle;transform:rotate(-45deg);">
                         <path d="M21 16v-2l-8-5V3.5A1.5 1.5 0 0 0 11.5 2 1.5 1.5 0 0 0 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
                       </svg>
                     </div>
                   </td>
                   <td style="vertical-align:middle;">
-                    <div style="font-size:8px;font-weight:800;letter-spacing:0.16em;text-transform:uppercase;color:#BAE6FD;">
-                      RAPORT STRATEGICZNY DLA ZARZĄDU • EXECUTIVE ONE-PAGER A4
+                    <div style="font-size:8px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#3B82F6;">
+                      RAPORT DLA ZARZĄDU • EXECUTIVE ONE-PAGER A4
                     </div>
-                    <div style="font-size:16px;font-weight:800;margin-top:1px;color:#FFFFFF;">FlyAu — Port Lotniczy Gdańsk (EPGD)</div>
-                    <div style="font-size:9.5px;color:#E0F2FE;margin-top:2px;">${escapeHtml(audit.templateName)} • ${escapeHtml(zoneLabel)}</div>
+                    <div style="font-size:15.5px;font-weight:800;margin-top:1px;color:#0F172A;">FlyAu — Port Lotniczy Gdańsk im. Lecha Wałęsy (GDN)</div>
+                    <div style="font-size:9.5px;color:#475569;margin-top:2px;">${escapeHtml(audit.templateName)} • ${escapeHtml(zoneLabel)}</div>
                   </td>
                 </tr>
               </table>
             </td>
             <td style="padding:12px 16px;vertical-align:middle;text-align:right;width:34%;">
-              <div style="font-size:10.5px;font-family:'JetBrains Mono',monospace;font-weight:800;color:#9AD4F5;">${escapeHtml(audit.id)}</div>
-              <div style="font-size:8.5px;color:#E0F2FE;margin-top:2px;">${escapeHtml(formatDateTimePL(audit.completedAt))}</div>
-              <div style="font-size:8.5px;font-family:'JetBrains Mono',monospace;color:#BAE6FD;margin-top:2px;">${escapeHtml(truncateText(audit.location, 30))}${audit.flightReg ? ` • ${escapeHtml(truncateText(audit.flightReg, 16))}` : ''}</div>
+              <div style="font-size:10.5px;font-family:'JetBrains Mono',monospace;font-weight:700;color:#2563EB;">${escapeHtml(audit.id)}</div>
+              <div style="font-size:8.5px;color:#475569;margin-top:2px;">${escapeHtml(formatDateTimePL(audit.completedAt))}</div>
+              <div style="font-size:8.5px;font-family:'JetBrains Mono',monospace;color:#64748B;margin-top:2px;">${escapeHtml(truncateText(audit.location, 30))}${audit.flightReg ? ` • ${escapeHtml(truncateText(audit.flightReg, 16))}` : ''}</div>
             </td>
           </tr>
         </table>
@@ -653,16 +657,16 @@
         <!-- Compact Signatures & Footer -->
         <table class="report-section" style="width:100%;table-layout:fixed;border-collapse:collapse;margin-top:10px;padding-top:7px;border-top:1px solid #CBD5E1;break-inside:avoid;page-break-inside:avoid;">
           <tr>
-            <td style="padding-top:6px;font-size:9px;color:#334155;width:41%;vertical-align:middle;">
-              <strong>Audytor:</strong> ${escapeHtml(truncateText(audit.auditor, 38))}
+            <td style="padding-top:6px;font-size:8.8px;color:#334155;width:44%;vertical-align:middle;">
+              <strong>Audytor:</strong> ${escapeHtml(truncateText(audit.auditor, 34))}${audit.auditorDepartment ? ` <span style="color:#2563EB;">• Dział: ${escapeHtml(truncateText(audit.auditorDepartment, 28))}</span>` : ''}
               ${audit.auditorSignature ? `<img src="${audit.auditorSignature}" alt="Podpis" style="height:20px;margin-left:8px;vertical-align:middle;border-bottom:1px solid #CBD5E1;" />` : ''}
             </td>
-            <td style="padding-top:6px;font-size:9px;color:#334155;width:41%;vertical-align:middle;">
-              <strong>Kierownik:</strong> ${escapeHtml(truncateText(audit.receiver, 38))}
+            <td style="padding-top:6px;font-size:8.8px;color:#334155;width:38%;vertical-align:middle;">
+              <strong>Kierownik:</strong> ${escapeHtml(truncateText(audit.receiver, 36))}
               ${audit.receiverSignature ? `<img src="${audit.receiverSignature}" alt="Podpis" style="height:20px;margin-left:8px;vertical-align:middle;border-bottom:1px solid #CBD5E1;" />` : ''}
             </td>
-            <td style="padding-top:6px;font-size:7.8px;font-family:'JetBrains Mono',monospace;font-weight:700;color:#0284C7;text-align:right;width:18%;vertical-align:middle;">
-              ONE-PAGER A4 • EPGD
+            <td style="padding-top:6px;font-size:7.8px;font-family:'JetBrains Mono',monospace;font-weight:700;color:#2563EB;text-align:right;width:18%;vertical-align:middle;">
+              ONE-PAGER A4 • GDN
             </td>
           </tr>
         </table>
@@ -779,33 +783,33 @@
 
     return `
       <div style="width:740px;margin:0 auto;padding:28px 34px;background:#FFFFFF;color:#0F172A;font-family:'Plus Jakarta Sans','Inter',Arial,sans-serif;">
-        <!-- Executive Header for Area Manager -->
-        <table style="width:100%;table-layout:fixed;border-collapse:collapse;background:linear-gradient(135deg,#0F172A 0%,#1E3A8A 58%,#0D9488 100%);color:#FFFFFF;border-radius:14px;border-bottom:3px solid #9AD4F5;overflow:hidden;">
+        <!-- Flat Minimalist Header for Area Manager -->
+        <table style="width:100%;table-layout:fixed;border-collapse:collapse;background:#F8FAFC;color:#0F172A;border:1px solid #E2E8F0;border-top:3px solid #60A5FA;border-radius:12px;overflow:hidden;">
           <tr>
-            <td style="padding:18px 22px;vertical-align:middle;width:68%;">
+            <td style="padding:16px 20px;vertical-align:middle;width:68%;">
               <table style="border-collapse:collapse;">
                 <tr>
                   <td style="vertical-align:middle;padding-right:14px;">
-                    <div style="width:46px;height:46px;border-radius:12px;background:#9AD4F5;text-align:center;line-height:46px;">
-                      <svg width="24" height="24" viewBox="0 0 24 24" fill="#0F172A" style="display:inline-block;vertical-align:middle;">
+                    <div style="width:42px;height:42px;border-radius:10px;background:#60A5FA;text-align:center;line-height:42px;">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="#FFFFFF" style="display:inline-block;vertical-align:middle;transform:rotate(-45deg);">
                         <path d="M21 16v-2l-8-5V3.5A1.5 1.5 0 0 0 11.5 2 1.5 1.5 0 0 0 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
                       </svg>
                     </div>
                   </td>
                   <td style="vertical-align:middle;">
-                    <div style="font-size:9.5px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;color:#BAE6FD;">
-                      RAPORT OPERACYJNY DLA KIEROWNIKA OBSZARU • HOW TO FIX &amp; 5S
+                    <div style="font-size:9px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#3B82F6;">
+                      RAPORT OPERACYJNY GDN • HOW TO FIX &amp; 5S
                     </div>
-                    <div style="font-size:19px;font-weight:800;color:#FFFFFF;margin-top:2px;">${escapeHtml(audit.templateName)}</div>
-                    <div style="font-size:11px;color:#E0F2FE;margin-top:3px;">Adresat: <strong>${escapeHtml(audit.receiver || 'Kierownik Obszaru')}</strong> • ${escapeHtml(zoneLabel)}</div>
+                    <div style="font-size:18px;font-weight:800;color:#0F172A;margin-top:2px;">${escapeHtml(audit.templateName)}</div>
+                    <div style="font-size:11px;color:#475569;margin-top:3px;">Adresat: <strong>${escapeHtml(audit.receiver || 'Kierownik Obszaru')}</strong> • ${escapeHtml(zoneLabel)}</div>
                   </td>
                 </tr>
               </table>
             </td>
-            <td style="padding:18px 22px;vertical-align:middle;text-align:right;width:32%;">
-              <div style="font-size:12.5px;font-family:'JetBrains Mono',monospace;font-weight:800;color:#9AD4F5;">${escapeHtml(audit.id)}</div>
-              <div style="font-size:10px;color:#E0F2FE;margin-top:3px;">${escapeHtml(formatDateTimePL(audit.completedAt))}</div>
-              <div style="margin-top:6px;display:inline-block;padding:3px 10px;border-radius:6px;background:#FFFFFF;color:#0F172A;font-size:11px;font-family:'JetBrains Mono',monospace;font-weight:800;">
+            <td style="padding:16px 20px;vertical-align:middle;text-align:right;width:32%;">
+              <div style="font-size:12px;font-family:'JetBrains Mono',monospace;font-weight:700;color:#2563EB;">${escapeHtml(audit.id)}</div>
+              <div style="font-size:9.5px;color:#64748B;margin-top:3px;">${escapeHtml(formatDateTimePL(audit.completedAt))}</div>
+              <div style="margin-top:6px;display:inline-block;padding:3px 10px;border-radius:99px;background:#EFF6FF;border:1px solid #DBEAFE;color:#2563EB;font-size:11px;font-family:'JetBrains Mono',monospace;font-weight:700;">
                 Wynik: ${audit.counts.ok}/${audit.counts.ok + audit.counts.fail} (${audit.score}%)
               </div>
             </td>
@@ -860,6 +864,7 @@
                   }
                 </div>
                 <div style="font-size:11px;font-weight:700;margin-top:7px;">${escapeHtml(audit.auditor)}</div>
+                ${audit.auditorDepartment ? `<div style="font-size:10px;color:#2563EB;font-weight:600;margin-top:2px;">Dział: ${escapeHtml(audit.auditorDepartment)}</div>` : ''}
               </td>
               <td style="background:#F8FAFC;border:1px solid #DBEAFE;border-radius:12px;padding:12px 15px;vertical-align:top;">
                 <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:#64748B;">Potwierdzenie Kierownika Obszaru</div>
