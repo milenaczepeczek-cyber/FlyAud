@@ -201,7 +201,7 @@
           { id: 'sec-ops', dept: 'Operacje Terminalowe', score: 92, summary: 'Przepustowość linii EDS/RTG i obsada stanowisk w godzinach szczytu w normie SLA (<8 min).', capaCategory: 'AVSEC' },
           { id: 'sec-5s', dept: 'Lean 5S', score: 84, summary: 'Oznakowanie ścieżek pasażerskich i stojaków na kuwety czytelne; do poprawy porządek w buforze linii 2.', capaCategory: '5S' },
           { id: 'sec-sla', dept: 'Jakość & SLA', score: 74, summary: 'Zwiększony czas oczekiwania w kolejce Fast Track przy porannej fali odlotów — wymagana korekta rozdziału pasażerów.', capaCategory: 'SLA' },
-          { id: 'sec-bhp', dept: 'BHP / EHS', score: 95, summary: 'Ergonomia stanowisk, maty antyzmęczeniowe i oznakowanie stref promieniowania RTG w pełni zgodne.', capaCategory: 'BHP' }
+          { id: 'sec-bhp', dept: 'BHP / EHS', score: 100, summary: 'Ergonomia stanowisk, maty antyzmęczeniowe i oznakowanie stref promieniowania RTG w 100% zgodne ze standardem.', capaCategory: 'BHP' }
         ],
         icon: `<svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>`
       },
@@ -255,7 +255,7 @@
           { id: 'land-fm', dept: 'Zarządzanie Obiektem', score: 96, summary: 'Stan techniczny hali odlotów T2, oświetlenia i systemów BMS oceniony wzorowo.', capaCategory: 'FM' },
           { id: 'land-5s', dept: 'Czystość i 5S', score: 92, summary: 'Wysoki standard czystości posadzek, strefy check-in i punktów gastronomicznych; zatoki wózków uporządkowane.', capaCategory: '5S' },
           { id: 'land-prm', dept: 'Dostępność PRM', score: 85, summary: 'Windy, pętle indukcyjne i punkt asysty PRM sprawne; zalecono dodatkowy piktogram kierunkowy przy wejściu głównym.', capaCategory: 'PRM' },
-          { id: 'land-ppo', dept: 'Bezpieczeństwo Pożarowe', score: 98, summary: 'Pełna drożność wszystkich wyjść ewakuacyjnych, aktualne przeglądy hydrantów i podświetlone znaki ewakuacyjne.', capaCategory: 'PPOŻ' }
+          { id: 'land-ppo', dept: 'Bezpieczeństwo Pożarowe', score: 100, summary: '100% zgodności: pełna drożność wszystkich wyjść ewakuacyjnych, aktualne przeglądy hydrantów i podświetlone znaki.', capaCategory: 'PPOŻ' }
         ],
         icon: `<svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>`
       },
@@ -269,6 +269,12 @@
         onTimeRate: 95,
         defaultManager: 'Ł. Kamiński — Kierownik Strefy Forecourt & Parkingów',
         description: 'Podjazd pasażerski Kiss & Fly przed Terminalem T2 GDN: pasy drop-off, oznakowanie limitu 10 min, zatoki wózków bagażowych i płynność ruchu.',
+        departmentKpis: [
+          { id: 'kf-5s', dept: 'Lean 5S', score: 76, summary: 'Wymagane odnowienie linii poziomych oraz montaż tablic High-Impact 10 min przed zatoką.', capaCategory: '5S' },
+          { id: 'kf-qa', dept: 'Jakość & PRM', score: 90, summary: 'Zatoki PRM i przejścia piesze oznakowane, drobne uzupełnienie interkomu asysty.', capaCategory: 'PRM' },
+          { id: 'kf-bhp', dept: 'BHP / EHS', score: 89, summary: 'Nawierzchnia i oświetlenie poprawne; jeden słupek U-12a wymaga wymiany.', capaCategory: 'BHP' },
+          { id: 'kf-ops', dept: 'Operacje Lotnicze', score: 100, summary: '100% zgodności procedury przejazdu pojazdów służb lotniskowych i karetek.', capaCategory: 'OPS' }
+        ],
         icon: `<svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>`
       },
       {
@@ -1383,15 +1389,16 @@
         weightPct: 6,
         category: 'BHP / EHS',
         priority: 'medium',
-        title: 'Brak taśmy antypoślizgowej na progu wejściowym rękawa PBB stanowiska Gate A3',
-        remediation: 'Nakleić nowy pas taśmy kontrastowej żółto-czarnej na progu PBB przed pierwszym rejsem.',
+        title: 'Taśma antypoślizgowa na progu wejściowym rękawa PBB stanowiska Gate A3 (zweryfikowane)',
+        remediation: 'Naklejono nowy pas taśmy kontrastowej żółto-czarnej na progu PBB zgodnie ze standardem BHP.',
         owner: 'M. Szymańska — Kierownik Obsługi Pasażerskiej T2',
         location: 'Gate A3 • Rękaw PBB',
         dueDate: shiftDateISO(2),
         auditRef: 'GDN-AUD-2026-0919',
-        status: 'open',
-        beforePhoto: '',
-        afterPhoto: ''
+        status: 'verified',
+        verifiedAt: shiftDateTimeISO(0, 9, 20),
+        beforePhoto: photoGateTapeBefore,
+        afterPhoto: photoGateTapeAfter
       },
       {
         id: 'CAPA-GDN-115',

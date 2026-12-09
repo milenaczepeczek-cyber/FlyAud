@@ -1272,7 +1272,7 @@
       const bonus = matchingVerified > 0 ? Math.min(14, matchingVerified * 8) : 0;
       return {
         ...item,
-        score: Math.min(98, Math.max(0, Number(item.score || 0) + bonus))
+        score: Math.min(100, Math.max(0, Number(item.score || 0) + bonus))
       };
     });
   }
@@ -1608,6 +1608,11 @@
                                 <span class="${selectedTheme.badgeCls} px-2 py-0.5 rounded-full text-[11px] font-mono font-bold">
                                   ${selectedKpi.score}% (${selectedTheme.label})
                                 </span>
+                                ${
+                                  selectedKpi.score === 100
+                                    ? `<span class="status-ok px-2.5 py-0.5 rounded-full text-[10px] font-semibold">✓ 100% Zgodność • Standard utrzymany</span>`
+                                    : ''
+                                }
                               </div>
                               <div class="flex items-center gap-1.5 flex-wrap">
                                 <button type="button" data-action="start-zone-audit" data-zone-id="${zone.id}" class="btn-primary-flat px-2.5 py-1 rounded-lg text-[11px]">
@@ -2548,17 +2553,19 @@
         if (seg.score === 100) perfectPairsCount += 1;
         if (seg.allItems.length > 0) {
           seg.allItems.forEach((item) => {
+            const itemOpen = item.status !== 'verified' && item.status !== 'closed';
             allDeficiencies.push({
               ...item,
               zone: za.zone,
               dept: getDeptMeta(seg.deptId),
               weightPct: Number(item.weightPct || 10),
               score: seg.score,
-              isOpen: item.status !== 'verified' && item.status !== 'closed',
-              isPerfectStandard: seg.score === 100 && item.status !== 'open'
+              isOpen: itemOpen,
+              isCompliantBenchmark: !itemOpen && seg.score === 100
             });
           });
-        } else if (seg.score === 100) {
+        }
+        if (seg.score === 100 && seg.openCount === 0 && seg.allItems.length === 0) {
           allDeficiencies.push({
             id: `BENCH-${za.zone.id}-${seg.deptId}`,
             zoneId: za.zone.id,
@@ -2567,7 +2574,7 @@
             weightPct: 0,
             score: 100,
             isOpen: false,
-            isPerfectStandard: true,
+            isCompliantBenchmark: true,
             title: '100% zgodności • Brak odchyleń — standard w pełni utrzymany',
             remediation: `Wzorcowy wynik audytu w obszarze ${seg.deptName} (${za.zone.shortName}). Punkt kontrolny utrzymany jako benchmark Lean dla portu GDN.`,
             location: `${za.zone.shortName} • Pełny standard`

@@ -239,6 +239,7 @@
       const t = Math.min(1, (now - startTime) / duration);
       const eased = 1 - Math.pow(1 - t, 3);
       counters.forEach((el) => {
+        if (el.closest('.has-hover')) return;
         const target = Number(el.getAttribute('data-countup') || 0);
         const suffix = el.getAttribute('data-suffix') || '';
         const val = Math.round(target * eased);
@@ -248,6 +249,7 @@
         requestAnimationFrame(step);
       } else {
         counters.forEach((el) => {
+          if (el.closest('.has-hover')) return;
           const target = Number(el.getAttribute('data-countup') || 0);
           const suffix = el.getAttribute('data-suffix') || '';
           el.textContent = `${target}${suffix}`;
@@ -260,6 +262,9 @@
 
   function getScoreGaugeTheme(percent) {
     const pct = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+    if (pct === 100) {
+      return { stroke: '#10B981', track: '#D1FAE5', textColor: '#047857', badgeCls: 'status-ok', label: '100% Zgodność' };
+    }
     if (pct >= 90) {
       return { stroke: '#10B981', track: '#D1FAE5', textColor: '#047857', badgeCls: 'status-ok', label: 'Świetny' };
     }
@@ -602,6 +607,8 @@
         showToast(`Ponownie otwarto zadanie ${found.id}.`, 'info');
       });
     });
+
+    animateStatisticsIn(container);
   }
 
   // =========================================================================
@@ -1197,6 +1204,7 @@
     `;
 
     document.getElementById('br-exit-btn')?.addEventListener('click', () => toggleBoardroomMode(false));
+    animateStatisticsIn(container);
   }
 
   window.FlyAuEnterprise = {
