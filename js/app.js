@@ -1321,6 +1321,7 @@
   function navigate(view, options = {}) {
     hideFloatingOverlays();
     destroyCompareCharts();
+    window.FlyAuEnterprise?.destroyMap3D?.();
     closeMobileSidebar();
     if (boardroomMode && view !== 'boardroom') {
       boardroomMode = false;

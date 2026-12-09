@@ -621,19 +621,35 @@
   }
 
   // =========================================================================
-  // 4. ARCHITECTURAL INTERACTIVE AIRPORT MAP VIEW ("MAPA OBIEKTU GDN")
+  // 4. INTERACTIVE 3D ARCHITECTURAL AIRPORT MAP VIEW ("MAPA OBIEKTU GDN")
   // =========================================================================
   let selectedMapZoneId = null;
+  let selectedMapAreaKey = 'p0_security';
+  let mapLevel = 'level0'; // 'level0' | 'level1' | 'both'
   let mapZoneFilter = 'all'; // 'all' | 'issues' | 'clean'
   let mapPanelTab = 'open'; // 'open' | 'verified' | 'all'
   let mapAddIssueOpen = false;
+  let activeMap3D = null;
+
+  function destroyMap3D() {
+    if (activeMap3D && typeof activeMap3D.dispose === 'function') {
+      try {
+        activeMap3D.dispose();
+      } catch (err) {
+        console.warn('3D map dispose error:', err);
+      }
+    }
+    activeMap3D = null;
+  }
 
   function renderTerminalMapView(container, ctx) {
+    destroyMap3D();
     const { state, getZone, saveState, showToast, createSimulatedEvidencePhoto, compressImageFile, navigate, openAuditStudio, computeZoneStats } = ctx;
     const rec = analyzeRecidivism(state.audits, state.capa);
     const flyData = window.FlyAuData || {};
     const deptPalette = flyData.DEPARTMENTS_PALETTE || [];
     const inferDept = flyData.inferDeptIdFromAuditOrCapa;
+    const areas3D = window.FlyAuTerminal3D ? window.FlyAuTerminal3D.AREAS_3D : [];
 
     const getDeptMetaForCapa = (capaItem) => {
       const dId = inferDept ? inferDept(capaItem) : 'ops';
@@ -654,615 +670,455 @@
         : zAudits.length
         ? Math.round(zAudits.reduce((s, a) => s + Number(a.score || 0), 0) / zAudits.length)
         : 100;
-
-      if (openCnt === 0) {
-        return {
-          fill: '#ECFDF5',
-          stroke: '#10B981',
-          badgeBg: '#D1FAE5',
-          badgeText: '#047857',
-          statusText: '✓ 0 niezg.',
-          hasIssues: false,
-          openCnt,
-          verifiedCnt,
-          criticalCnt,
-          score,
-          openList,
-          verifiedList,
-          allList: zoneCapas
-        };
-      }
-      if (criticalCnt > 0 || openCnt >= 3) {
-        return {
-          fill: '#FEF2F2',
-          stroke: '#EF4444',
-          badgeBg: '#FEE2E2',
-          badgeText: '#B91C1C',
-          statusText: `● ${openCnt} niezg.`,
-          hasIssues: true,
-          openCnt,
-          verifiedCnt,
-          criticalCnt,
-          score,
-          openList,
-          verifiedList,
-          allList: zoneCapas
-        };
-      }
-      return {
-        fill: '#FFFBEB',
-        stroke: '#F59E0B',
-        badgeBg: '#FEF3C7',
-        badgeText: '#B45309',
-        statusText: `▲ ${openCnt} niezg.`,
-        hasIssues: true,
-        openCnt,
-        verifiedCnt,
-        criticalCnt,
-        score,
-        openList,
-        verifiedList,
-        allList: zoneCapas
-      };
+      return { openCnt, verifiedCnt, criticalCnt, score, openList, verifiedList, allList: zoneCapas };
     };
 
-    // Ensure selectedMapZoneId points to a valid zone (default to security or first zone with open issues)
+    const buildStatusesByZoneMap = () => {
+      const out = {};
+      state.zones.forEach((z) => {
+        out[z.id] = getZoneMapStatus(z.id);
+      });
+      return out;
+    };
+
     if (!selectedMapZoneId || !state.zones.some((z) => z.id === selectedMapZoneId)) {
-      const withIssues = state.zones.find((z) => state.capa.some((c) => c.zoneId === z.id && c.status === 'open'));
-      selectedMapZoneId = withIssues ? withIssues.id : (state.zones[0]?.id || 'security');
+      const firstOpenZone = state.zones.find((z) => state.capa.some((c) => c.zoneId === z.id && c.status === 'open'));
+      selectedMapZoneId = firstOpenZone ? firstOpenZone.id : (state.zones[0]?.id || 'security');
+    }
+
+    const activeAreaObj = areas3D.find((a) => a.key === selectedMapAreaKey);
+    if (!activeAreaObj) {
+      const matchingArea = areas3D.find((a) => a.zoneId === selectedMapZoneId);
+      selectedMapAreaKey = matchingArea ? matchingArea.key : (areas3D[0]?.key || 'p0_security');
     }
 
     const totalOpenAll = state.capa.filter((c) => c.status === 'open').length;
     const totalZonesWithIssues = state.zones.filter((z) => state.capa.some((c) => c.zoneId === z.id && c.status === 'open')).length;
     const totalCleanZones = state.zones.length - totalZonesWithIssues;
 
-    const selectedZone = getZone(selectedMapZoneId);
-    const selectedStatus = getZoneMapStatus(selectedMapZoneId);
-
-    const panelItems =
-      mapPanelTab === 'open'
-        ? selectedStatus.openList
-        : mapPanelTab === 'verified'
-        ? selectedStatus.verifiedList
-        : selectedStatus.allList;
-
-    const zoneGroupAttrs = (zoneId) => {
-      const st = getZoneMapStatus(zoneId);
-      const isSelected = selectedMapZoneId === zoneId;
-      const isDimmed =
-        (mapZoneFilter === 'issues' && !st.hasIssues) ||
-        (mapZoneFilter === 'clean' && st.hasIssues);
-      return {
-        st,
-        isSelected,
-        cls: `map-zone-group ${isSelected ? 'is-selected' : ''} ${isDimmed ? 'is-dimmed' : ''}`
-      };
-    };
-
-    const renderZoneBadgeSVG = (x, y, w, st, isSelected) => `
-      <rect x="${x}" y="${y}" width="${w}" height="22" rx="11" fill="${st.badgeBg}" />
-      <text x="${x + w / 2}" y="${y + 15}" text-anchor="middle" fill="${st.badgeText}" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="700">${escapeHtml(st.statusText)}</text>
-      ${
-        isSelected
-          ? `<rect x="${x - 70}" y="${y}" width="64" height="22" rx="11" fill="#2563EB" />
-             <text x="${x - 38}" y="${y + 15}" text-anchor="middle" fill="#FFFFFF" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="700">WYBRANY</text>`
-          : ''
-      }
-    `;
-
-    const mHangar = zoneGroupAttrs('hangar');
-    const mRamp = zoneGroupAttrs('ramp');
-    const mCabin = zoneGroupAttrs('cabin');
-    const mCargo = zoneGroupAttrs('cargo');
-    const mGates = zoneGroupAttrs('gates');
-    const mSec = zoneGroupAttrs('security');
-    const mBhs = zoneGroupAttrs('bhs');
-    const mLand = zoneGroupAttrs('landside');
-    const mKiss = zoneGroupAttrs('kissfly');
-
     container.innerHTML = `
       <div class="animate-view space-y-5">
-        <!-- Header -->
-        <section class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <!-- Header & Floor Switcher -->
+        <section class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
           <div>
-            <span class="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#3B82F6]">INTERAKTYWNY PLAN PORTU LOTNICZEGO GDAŃSK (GDN)</span>
-            <h1 class="text-2xl sm:text-3xl font-bold text-[#0F172A] mt-0.5">Mapa Obiektu i Niezgodności Stref</h1>
-            <p class="text-sm text-[#64748B] mt-1">Kliknij dowolny obszar na mapie lotniska poniżej, aby zobaczyć jego pełną listę niezgodności i plan naprawczy.</p>
+            <span class="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#3B82F6]">INTERAKTYWNA MAKIETA 3D • PORT LOTNICZY GDAŃSK (GDN)</span>
+            <h1 class="text-2xl sm:text-3xl font-bold text-[#0F172A] mt-0.5">Mapa Obiektu 3D i Niezgodności Stref</h1>
+            <p class="text-sm text-[#64748B] mt-1">Obracaj makietę 360°, przybliżaj i kliknij dowolną strefę na Poziomie 0 lub Poziomie 1, aby podejrzeć jej niezgodności.</p>
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
             <div class="aero-tab-track">
-              <button type="button" data-map-filter="all" class="aero-tab px-3 py-1.5 text-xs ${mapZoneFilter === 'all' ? 'active' : ''}">Wszystkie (${state.zones.length})</button>
-              <button type="button" data-map-filter="issues" class="aero-tab px-3 py-1.5 text-xs ${mapZoneFilter === 'issues' ? 'active' : ''}">Z niezgodnościami (${totalZonesWithIssues})</button>
-              <button type="button" data-map-filter="clean" class="aero-tab px-3 py-1.5 text-xs ${mapZoneFilter === 'clean' ? 'active' : ''}">Czyste (${totalCleanZones})</button>
+              <button type="button" data-map-level="level0" class="aero-tab px-3 py-1.5 text-xs ${mapLevel === 'level0' ? 'active' : ''}">Poziom 0 — Hala Główna</button>
+              <button type="button" data-map-level="level1" class="aero-tab px-3 py-1.5 text-xs ${mapLevel === 'level1' ? 'active' : ''}">Poziom 1 — Pirs Odlotów</button>
+              <button type="button" data-map-level="both" class="aero-tab px-3 py-1.5 text-xs ${mapLevel === 'both' ? 'active' : ''}">Oba poziomy 3D</button>
             </div>
-            <label class="btn-action-outline px-3.5 py-2 rounded-xl text-xs cursor-pointer">
+            <label class="btn-action-outline px-3 py-1.5 rounded-xl text-xs cursor-pointer">
               🗺 Wgraj własny rzut
               <input type="file" id="map-upload-floorplan" accept="image/*" class="hidden" />
             </label>
             ${
               state.customMapImage
-                ? `<button type="button" id="map-reset-floorplan" class="btn-action-outline px-3 py-2 rounded-xl text-xs">Przywróć mapę GDN</button>`
+                ? `<button type="button" id="map-reset-floorplan" class="btn-action-outline px-3 py-1.5 rounded-xl text-xs">Przywróć makietę 3D</button>`
                 : ''
             }
           </div>
         </section>
 
-        <!-- Main Grid: Architectural Map + Side Nonconformity Inspector -->
+        <!-- Main Grid: 3D Architectural Maquette + Live Nonconformity Inspector -->
         <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          <!-- Left: Interactive Airport Map -->
+          <!-- Left: 3D Maquette Stage -->
           <section class="xl:col-span-7 exec-card p-4 sm:p-5 space-y-3.5">
-            <div class="flex flex-wrap items-center justify-between gap-2 text-xs pb-2 border-b border-[#E2E8F0]">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E2E8F0]">
               <div class="flex items-center gap-2">
-                <span class="font-bold text-[#0F172A]">Schemat operacyjny GDN / EPGD</span>
+                <span class="font-bold text-xs text-[#0F172A]">Model 3D GDN</span>
                 <span class="font-mono text-[11px] px-2 py-0.5 rounded-full bg-[#EFF6FF] text-[#2563EB] font-semibold">${totalOpenAll} otwartych łącznie</span>
               </div>
-              <div class="flex flex-wrap items-center gap-3 text-[11px] text-[#475569]">
-                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#10B981]"></span> Czysto (0)</span>
-                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#F59E0B]"></span> 1–2 niezg.</span>
-                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#EF4444]"></span> Pilne / ≥3</span>
-                <span class="inline-flex items-center gap-1.5"><span class="w-3 h-2.5 rounded border-2 border-[#2563EB]"></span> Wybrany</span>
+
+              <div class="aero-tab-track">
+                <button type="button" data-map-filter="all" class="aero-tab px-2.5 py-1 text-[11px] ${mapZoneFilter === 'all' ? 'active' : ''}">Wszystkie (${state.zones.length})</button>
+                <button type="button" data-map-filter="issues" class="aero-tab px-2.5 py-1 text-[11px] ${mapZoneFilter === 'issues' ? 'active' : ''}">Z uwagami (${totalZonesWithIssues})</button>
+                <button type="button" data-map-filter="clean" class="aero-tab px-2.5 py-1 text-[11px] ${mapZoneFilter === 'clean' ? 'active' : ''}">Czyste (${totalCleanZones})</button>
               </div>
             </div>
 
-            <div class="relative w-full rounded-xl overflow-hidden border border-[#E2E8F0] bg-[#F8FAFC]">
+            <!-- 3D Canvas Stage (or Custom Uploaded Floorplan) -->
+            <div class="relative">
               ${
                 state.customMapImage
-                  ? `<img src="${state.customMapImage}" alt="Własny rzut obiektu GDN" class="w-full h-auto max-h-[540px] object-contain bg-white block" />`
+                  ? `<div class="rounded-xl overflow-hidden border border-[#E2E8F0] bg-white"><img src="${state.customMapImage}" alt="Własny rzut obiektu GDN" class="w-full h-auto max-h-[540px] object-contain mx-auto block" /></div>`
                   : `
-                    <svg viewBox="0 0 1120 740" class="w-full h-auto block select-none" role="img" aria-label="Interaktywna mapa wszystkich 9 obszarów Portu Lotniczego Gdańsk">
-                      <defs>
-                        <pattern id="gdn-blueprint-grid" width="28" height="28" patternUnits="userSpaceOnUse">
-                          <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#E2E8F0" stroke-width="0.6" />
-                        </pattern>
-                      </defs>
+                    <div class="relative">
+                      <div id="map3d-viewport" class="map3d-stage"></div>
 
-                      <!-- Background Blueprint Grid -->
-                      <rect x="0" y="0" width="1120" height="740" fill="#F8FAFC" />
-                      <rect x="0" y="0" width="1120" height="740" fill="url(#gdn-blueprint-grid)" opacity="0.65" />
+                      <!-- Top-Right 3D Camera Controls -->
+                      <div class="absolute top-3 right-3 z-20 flex flex-col gap-1.5">
+                        <div class="flex items-center gap-1">
+                          <button type="button" id="cam3d-zoom-in" title="Przybliż (+)" class="map3d-hud-btn w-8 h-8 rounded-lg text-sm flex items-center justify-center">+</button>
+                          <button type="button" id="cam3d-zoom-out" title="Oddal (−)" class="map3d-hud-btn w-8 h-8 rounded-lg text-sm flex items-center justify-center">−</button>
+                        </div>
+                        <button type="button" id="cam3d-iso" class="map3d-hud-btn px-2.5 py-1.5 rounded-lg text-[11px]">Izometria</button>
+                        <button type="button" id="cam3d-top" class="map3d-hud-btn px-2.5 py-1.5 rounded-lg text-[11px]">Z góry</button>
+                        <button type="button" id="cam3d-reset" class="map3d-hud-btn px-2.5 py-1.5 rounded-lg text-[11px]">↺ Resetuj 3D</button>
+                      </div>
 
-                      <!-- Runway RWY 11 / 29 Strip -->
-                      <rect x="24" y="14" width="1072" height="50" rx="10" fill="#E2E8F0" stroke="#CBD5E1" stroke-width="1.5" />
-                      <!-- Threshold Markings -->
-                      <g fill="#FFFFFF" opacity="0.9">
-                        <rect x="38" y="21" width="18" height="4" rx="1" />
-                        <rect x="38" y="29" width="18" height="4" rx="1" />
-                        <rect x="38" y="37" width="18" height="4" rx="1" />
-                        <rect x="38" y="45" width="18" height="4" rx="1" />
-                        <rect x="1064" y="21" width="18" height="4" rx="1" />
-                        <rect x="1064" y="29" width="18" height="4" rx="1" />
-                        <rect x="1064" y="37" width="18" height="4" rx="1" />
-                        <rect x="1064" y="45" width="18" height="4" rx="1" />
-                      </g>
-                      <line x1="72" y1="39" x2="1048" y2="39" stroke="#FFFFFF" stroke-width="2" stroke-dasharray="14 10" opacity="0.9" />
-                      <rect x="380" y="26" width="360" height="26" rx="13" fill="#0F172A" opacity="0.78" />
-                      <text x="560" y="43" text-anchor="middle" fill="#FFFFFF" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="700">RWY 11 / 29 • STREFA POWIETRZNA (AIRSIDE)</text>
-
-                      <!-- Taxiway connectors -->
-                      <rect x="130" y="64" width="18" height="18" fill="#CBD5E1" />
-                      <rect x="420" y="64" width="18" height="18" fill="#CBD5E1" />
-                      <rect x="720" y="64" width="18" height="18" fill="#CBD5E1" />
-                      <rect x="970" y="64" width="18" height="18" fill="#CBD5E1" />
-
-                      <!-- ==================== AIRSIDE BAND (4 AREAS) ==================== -->
-
-                      <!-- 1. HANGAR MRO -->
-                      <g data-map-zone="hangar" class="${mHangar.cls}">
-                        <rect class="map-zone-bg" x="24" y="82" width="230" height="164" rx="14" fill="${mHangar.st.fill}" stroke="${mHangar.st.stroke}" stroke-width="2" />
-                        <text x="40" y="106" fill="#64748B" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="700">HGR • MRO</text>
-                        ${renderZoneBadgeSVG(148, 92, 92, mHangar.st, mHangar.isSelected)}
-                        <text x="40" y="142" fill="#0F172A" font-family="'Plus Jakarta Sans', sans-serif" font-size="15" font-weight="800">Hangar MRO</text>
-                        <text x="40" y="160" fill="#475569" font-family="'Plus Jakarta Sans', sans-serif" font-size="11">Obsługa techniczna • 5S</text>
-                        <!-- Architectural bay arches -->
-                        <g stroke="${mHangar.st.stroke}" stroke-width="1.2" fill="none" opacity="0.45">
-                          <rect x="40" y="178" width="58" height="52" rx="6" />
-                          <rect x="110" y="178" width="58" height="52" rx="6" />
-                          <rect x="180" y="178" width="58" height="52" rx="6" />
-                        </g>
-                      </g>
-
-                      <!-- 2. PŁYTA POSTOJOWA (RAMP & GSE) -->
-                      <g data-map-zone="ramp" class="${mRamp.cls}">
-                        <rect class="map-zone-bg" x="270" y="82" width="320" height="164" rx="14" fill="${mRamp.st.fill}" stroke="${mRamp.st.stroke}" stroke-width="2" />
-                        <text x="286" y="106" fill="#64748B" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="700">RAMP • PPS 1–34</text>
-                        ${renderZoneBadgeSVG(484, 92, 92, mRamp.st, mRamp.isSelected)}
-                        <text x="286" y="142" fill="#0F172A" font-family="'Plus Jakarta Sans', sans-serif" font-size="15" font-weight="800">Płyta Postojowa (Ramp)</text>
-                        <text x="286" y="160" fill="#475569" font-family="'Plus Jakarta Sans', sans-serif" font-size="11">Stanowiska PPS • Sprzęt GSE &amp; FOD</text>
-                        <!-- Stand lines & 2 clean parked aircraft silhouettes -->
-                        <g stroke="#94A3B8" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.7">
-                          <line x1="355" y1="176" x2="355" y2="236" />
-                          <line x1="495" y1="176" x2="495" y2="236" />
-                        </g>
-                        <g fill="#64748B" opacity="0.35">
-                          <path d="M355 184 L359 198 L377 207 L377 212 L359 207 L359 221 L366 226 L366 229 L355 227 L344 229 L344 226 L351 221 L351 207 L333 212 L333 207 L351 198 Z" />
-                          <path d="M495 184 L499 198 L517 207 L517 212 L499 207 L499 221 L506 226 L506 229 L495 227 L484 229 L484 226 L491 221 L491 207 L473 212 L473 207 L491 198 Z" />
-                        </g>
-                      </g>
-
-                      <!-- 3. KABINA SAMOLOTU -->
-                      <g data-map-zone="cabin" class="${mCabin.cls}">
-                        <rect class="map-zone-bg" x="606" y="82" width="244" height="164" rx="14" fill="${mCabin.st.fill}" stroke="${mCabin.st.stroke}" stroke-width="2" />
-                        <text x="622" y="106" fill="#64748B" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="700">CABIN • TURNAROUND</text>
-                        ${renderZoneBadgeSVG(744, 92, 92, mCabin.st, mCabin.isSelected)}
-                        <text x="622" y="142" fill="#0F172A" font-family="'Plus Jakarta Sans', sans-serif" font-size="15" font-weight="800">Kabina Samolotu</text>
-                        <text x="622" y="160" fill="#475569" font-family="'Plus Jakarta Sans', sans-serif" font-size="11">Sprzątanie • Catering • Bezpieczeństwo</text>
-                        <g fill="#64748B" opacity="0.35">
-                          <path d="M728 182 L733 197 L756 208 L756 214 L733 208 L733 223 L742 229 L742 233 L728 230 L714 233 L714 229 L723 223 L723 208 L700 214 L700 208 L723 197 Z" />
-                        </g>
-                      </g>
-
-                      <!-- 4. TERMINAL CARGO -->
-                      <g data-map-zone="cargo" class="${mCargo.cls}">
-                        <rect class="map-zone-bg" x="866" y="82" width="230" height="164" rx="14" fill="${mCargo.st.fill}" stroke="${mCargo.st.stroke}" stroke-width="2" />
-                        <text x="882" y="106" fill="#64748B" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="700">CRG • CARGO &amp; DGR</text>
-                        ${renderZoneBadgeSVG(990, 92, 92, mCargo.st, mCargo.isSelected)}
-                        <text x="882" y="142" fill="#0F172A" font-family="'Plus Jakarta Sans', sans-serif" font-size="15" font-weight="800">Terminal Cargo</text>
-                        <text x="882" y="160" fill="#475569" font-family="'Plus Jakarta Sans', sans-serif" font-size="11">Palety ULD • Magazyn &amp; DGR</text>
-                        <!-- ULD pallet slots -->
-                        <g stroke="${mCargo.st.stroke}" stroke-width="1.2" fill="none" opacity="0.45">
-                          <rect x="882" y="180" width="42" height="48" rx="4" />
-                          <rect x="932" y="180" width="42" height="48" rx="4" />
-                          <rect x="982" y="180" width="42" height="48" rx="4" />
-                          <rect x="1032" y="180" width="42" height="48" rx="4" />
-                        </g>
-                      </g>
-
-                      <!-- Jetbridges Connector Band -->
-                      <g fill="#DBEAFE" stroke="#93C5FD" stroke-width="1.2">
-                        <rect x="120" y="246" width="16" height="32" rx="3" />
-                        <rect x="347" y="246" width="16" height="32" rx="3" />
-                        <rect x="487" y="246" width="16" height="32" rx="3" />
-                        <rect x="720" y="246" width="16" height="32" rx="3" />
-                        <rect x="960" y="246" width="16" height="32" rx="3" />
-                      </g>
-                      <text x="560" y="266" text-anchor="middle" fill="#3B82F6" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="700">RĘKAWY PASAŻERSKIE T2</text>
-
-                      <!-- ==================== TERMINAL T2 BUILDING SHELL ==================== -->
-                      <rect x="24" y="278" width="1072" height="350" rx="18" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2" />
-                      <text x="42" y="297" fill="#64748B" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="700">TERMINAL PASAŻERSKI T2 • PORT LOTNICZY GDAŃSK</text>
-
-                      <!-- 5. BRAMKI ODLOTÓW (GATES A1-A12) -->
-                      <g data-map-zone="gates" class="${mGates.cls}">
-                        <rect class="map-zone-bg" x="42" y="306" width="1036" height="92" rx="12" fill="${mGates.st.fill}" stroke="${mGates.st.stroke}" stroke-width="2" />
-                        ${renderZoneBadgeSVG(968, 316, 94, mGates.st, mGates.isSelected)}
-                        <text x="58" y="334" fill="#0F172A" font-family="'Plus Jakarta Sans', sans-serif" font-size="15" font-weight="800">Bramki Odlotów (Gates A1–A12 / Non-Schengen)</text>
-                        <text x="58" y="352" fill="#475569" font-family="'Plus Jakarta Sans', sans-serif" font-size="11">Gotowość stanowisk boardingowych • FIDS • Separacja strefy Non-Schengen</text>
-                        <g font-family="'JetBrains Mono', monospace" font-size="10" font-weight="700" fill="#475569">
-                          <rect x="58" y="364" width="44" height="22" rx="6" fill="#FFFFFF" stroke="#CBD5E1" /><text x="80" y="379" text-anchor="middle">A1</text>
-                          <rect x="110" y="364" width="44" height="22" rx="6" fill="#FFFFFF" stroke="#CBD5E1" /><text x="132" y="379" text-anchor="middle">A2</text>
-                          <rect x="162" y="364" width="44" height="22" rx="6" fill="#FFFFFF" stroke="#CBD5E1" /><text x="184" y="379" text-anchor="middle">A4</text>
-                          <rect x="214" y="364" width="44" height="22" rx="6" fill="#FFFFFF" stroke="#CBD5E1" /><text x="236" y="379" text-anchor="middle">A6</text>
-                          <rect x="266" y="364" width="44" height="22" rx="6" fill="#FFFFFF" stroke="#CBD5E1" /><text x="288" y="379" text-anchor="middle">A8</text>
-                          <rect x="318" y="364" width="52" height="22" rx="6" fill="#FFFFFF" stroke="#CBD5E1" /><text x="344" y="379" text-anchor="middle">A10</text>
-                          <rect x="378" y="364" width="52" height="22" rx="6" fill="#FFFFFF" stroke="#CBD5E1" /><text x="404" y="379" text-anchor="middle">A12</text>
-                        </g>
-                      </g>
-
-                      <!-- 6. STREFA KONTROLI BEZPIECZEŃSTWA (SECURITY CHECK) -->
-                      <g data-map-zone="security" class="${mSec.cls}">
-                        <rect class="map-zone-bg" x="42" y="412" width="586" height="102" rx="12" fill="${mSec.st.fill}" stroke="${mSec.st.stroke}" stroke-width="2" />
-                        ${renderZoneBadgeSVG(520, 422, 92, mSec.st, mSec.isSelected)}
-                        <text x="58" y="442" fill="#0F172A" font-family="'Plus Jakarta Sans', sans-serif" font-size="15" font-weight="800">Strefa Kontroli Bezpieczeństwa (Security Check)</text>
-                        <text x="58" y="460" fill="#475569" font-family="'Plus Jakarta Sans', sans-serif" font-size="11">Linie skanowania 1–10 • Fast Track • Stanowiska ETD &amp; SOL</text>
-                        <!-- Security Lane Indicators -->
-                        <g fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1">
-                          <rect x="58" y="474" width="76" height="24" rx="5" />
-                          <rect x="142" y="474" width="76" height="24" rx="5" />
-                          <rect x="226" y="474" width="76" height="24" rx="5" />
-                          <rect x="310" y="474" width="110" height="24" rx="5" fill="#EFF6FF" stroke="#93C5FD" />
-                        </g>
-                        <g font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="700" fill="#475569">
-                          <text x="96" y="490" text-anchor="middle">LINIA 1–3</text>
-                          <text x="180" y="490" text-anchor="middle">LINIA 4–6</text>
-                          <text x="264" y="490" text-anchor="middle">LINIA 7–10</text>
-                          <text x="365" y="490" text-anchor="middle" fill="#2563EB">FAST TRACK</text>
-                        </g>
-                      </g>
-
-                      <!-- 7. SORTOWNIA I OBSŁUGA BAGAŻOWA (BHS) -->
-                      <g data-map-zone="bhs" class="${mBhs.cls}">
-                        <rect class="map-zone-bg" x="644" y="412" width="434" height="202" rx="12" fill="${mBhs.st.fill}" stroke="${mBhs.st.stroke}" stroke-width="2" />
-                        ${renderZoneBadgeSVG(968, 422, 94, mBhs.st, mBhs.isSelected)}
-                        <text x="662" y="442" fill="#0F172A" font-family="'Plus Jakarta Sans', sans-serif" font-size="15" font-weight="800">Sortownia Bagażowa (BHS)</text>
-                        <text x="662" y="460" fill="#475569" font-family="'Plus Jakarta Sans', sans-serif" font-size="11">Karuzele 1–4 • Wyjście EW-3 • 5S &amp; BHP</text>
-                        <!-- Conveyor Belt Loop Illustration -->
-                        <rect x="668" y="484" width="386" height="106" rx="28" fill="#FFFFFF" fill-opacity="0.7" stroke="${mBhs.st.stroke}" stroke-width="1.5" stroke-dasharray="6 4" />
-                        <rect x="706" y="510" width="310" height="54" rx="18" fill="none" stroke="#94A3B8" stroke-width="1.5" />
-                        <text x="861" y="541" text-anchor="middle" fill="#475569" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="700">TAŚMOCIĄGI SORTOWNI BHS 1–4</text>
-                      </g>
-
-                      <!-- 8. TERMINAL PASAŻERSKI (LANDSIDE & PRM) -->
-                      <g data-map-zone="landside" class="${mLand.cls}">
-                        <rect class="map-zone-bg" x="42" y="528" width="586" height="86" rx="12" fill="${mLand.st.fill}" stroke="${mLand.st.stroke}" stroke-width="2" />
-                        ${renderZoneBadgeSVG(520, 538, 92, mLand.st, mLand.isSelected)}
-                        <text x="58" y="558" fill="#0F172A" font-family="'Plus Jakarta Sans', sans-serif" font-size="15" font-weight="800">Terminal Pasażerski (Landside &amp; PRM)</text>
-                        <text x="58" y="576" fill="#475569" font-family="'Plus Jakarta Sans', sans-serif" font-size="11">Hala Check-in 1–28 • Przyloty • Dostępność PRM i Wyjścia Ewakuacyjne</text>
-                        <g font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="700" fill="#475569">
-                          <text x="58" y="598">CHECK-IN 1–28  •  PUNKT PRM  •  HALA PRZYLOTÓW</text>
-                        </g>
-                      </g>
-
-                      <!-- ==================== FORECOURT BAND ==================== -->
-
-                      <!-- 9. STREFA KISS & FLY -->
-                      <g data-map-zone="kissfly" class="${mKiss.cls}">
-                        <rect class="map-zone-bg" x="24" y="642" width="1072" height="82" rx="14" fill="${mKiss.st.fill}" stroke="${mKiss.st.stroke}" stroke-width="2" />
-                        ${renderZoneBadgeSVG(988, 654, 94, mKiss.st, mKiss.isSelected)}
-                        <line x1="42" y1="704" x2="1078" y2="704" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="10 8" opacity="0.65" />
-                        <!-- Crosswalk marks connecting to Terminal -->
-                        <g fill="#FFFFFF" opacity="0.85">
-                          <rect x="290" y="644" width="6" height="12" rx="1" />
-                          <rect x="302" y="644" width="6" height="12" rx="1" />
-                          <rect x="314" y="644" width="6" height="12" rx="1" />
-                          <rect x="326" y="644" width="6" height="12" rx="1" />
-                        </g>
-                        <text x="42" y="672" fill="#0F172A" font-family="'Plus Jakarta Sans', sans-serif" font-size="15" font-weight="800">Strefa Kiss &amp; Fly (Podjazd przed Terminalem T2)</text>
-                        <text x="42" y="690" fill="#475569" font-family="'Plus Jakarta Sans', sans-serif" font-size="11">Pas Drop-Off • Limit postoju 10 min • Oznakowanie poziome i pionowe • PRM</text>
-                      </g>
-                    </svg>
+                      <!-- Bottom-Left Gesture & Legend Hint -->
+                      <div class="absolute bottom-2.5 left-2.5 right-2.5 z-20 pointer-events-none flex flex-wrap items-center justify-between gap-2">
+                        <div class="px-2.5 py-1 rounded-lg bg-white/90 border border-[#E2E8F0] text-[10.5px] text-[#475569] font-medium">
+                          🖱 Lewy przycisk: obrót 360° • Prawy / 2 palce: przesuń • Scroll / szczypnięcie: zoom
+                        </div>
+                        <div class="px-2.5 py-1 rounded-lg bg-white/90 border border-[#E2E8F0] flex items-center gap-2.5 text-[10.5px] text-[#475569]">
+                          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#10B981]"></span> 0</span>
+                          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#F59E0B]"></span> 1–2</span>
+                          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#EF4444]"></span> Pilne</span>
+                        </div>
+                      </div>
+                    </div>
                   `
               }
             </div>
 
-            <!-- Synchronized Quick Area Selector Bar (Covers ALL zones including any custom zones) -->
+            <!-- Synchronized Quick Area Chips Below Map (ALL 9+ GDN Zones) -->
             <div class="pt-1">
-              <p class="text-[11px] font-semibold text-[#64748B] mb-2">Wszystkie obszary lotniska (${state.zones.length}) — kliknij, aby wyświetlić niezgodności:</p>
-              <div class="flex flex-wrap gap-1.5">
-                ${state.zones
-                  .map((z) => {
-                    const st = getZoneMapStatus(z.id);
-                    const isSel = selectedMapZoneId === z.id;
-                    const dotColor = st.openCnt === 0 ? '#10B981' : st.criticalCnt > 0 || st.openCnt >= 3 ? '#EF4444' : '#F59E0B';
-                    return `
-                      <button
-                        type="button"
-                        data-map-zone="${z.id}"
-                        class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-                          isSel
-                            ? 'bg-[#EFF6FF] border-[#2563EB] text-[#1D4ED8]'
-                            : 'bg-white border-[#E2E8F0] text-[#334155] hover:border-[#93C5FD]'
-                        }"
-                      >
-                        <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${dotColor};"></span>
-                        <span>${escapeHtml(z.shortName)}</span>
-                        <span class="font-mono text-[10px] px-1.5 py-0.5 rounded-full ${
-                          st.openCnt > 0 ? 'bg-[#FEE2E2] text-[#B91C1C]' : 'bg-[#ECFDF5] text-[#047857]'
-                        }">${st.openCnt}</span>
-                      </button>
-                    `;
-                  })
-                  .join('')}
-              </div>
+              <p class="text-[11px] font-semibold text-[#64748B] mb-2">Wszystkie obszary lotniska (${state.zones.length}) — kliknij, aby wycentrować kamerę 3D i zobaczyć niezgodności:</p>
+              <div id="map-zone-chips" class="flex flex-wrap gap-1.5"></div>
             </div>
           </section>
 
-          <!-- Right: Live Nonconformity Inspector for Selected Area -->
-          <aside class="xl:col-span-5 space-y-4">
-            <section class="exec-card p-5 space-y-4">
-              <!-- Selected Area Summary Header -->
-              <div class="flex items-start justify-between gap-3 pb-3.5 border-b border-[#E2E8F0]">
-                <div class="flex items-start gap-3 min-w-0">
-                  <span class="w-10 h-10 rounded-xl bg-[#EFF6FF] border border-[#DBEAFE] text-[#2563EB] flex items-center justify-center shrink-0">
-                    ${selectedZone.icon || ''}
-                  </span>
-                  <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-1.5">
-                      <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#F1F5F9] text-[#475569]">${escapeHtml(selectedZone.code)}</span>
-                      <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded-full ${selectedStatus.score >= 90 ? 'status-ok' : 'status-warn'}">${selectedStatus.score}% zgodności</span>
-                    </div>
-                    <h2 class="text-base sm:text-lg font-bold text-[#0F172A] mt-1 leading-snug">${escapeHtml(selectedZone.name)}</h2>
-                    <p class="text-[11px] text-[#64748B] truncate">${escapeHtml(selectedZone.defaultManager || '')}</p>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Quick Actions for Selected Zone -->
-              <div class="flex flex-wrap items-center gap-2">
-                <button type="button" id="map-start-zone-audit" class="btn-primary-flat px-3.5 py-2 rounded-xl text-xs">
-                  ✈ Nowy audyt w obszarze
-                </button>
-                <button type="button" id="map-open-zone-hub" class="btn-action-outline px-3 py-2 rounded-xl text-xs">
-                  Otwórz widok obszaru →
-                </button>
-                <button type="button" id="map-toggle-add-issue" class="btn-action-outline px-3 py-2 rounded-xl text-xs">
-                  ${mapAddIssueOpen ? '✕ Anuluj' : '+ Zgłoś niezgodność'}
-                </button>
-              </div>
-
-              <!-- Inline Add Nonconformity Form for This Zone -->
-              ${
-                mapAddIssueOpen
-                  ? `
-                    <form id="map-add-issue-form" class="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#DBEAFE] space-y-2.5">
-                      <div class="text-xs font-bold text-[#0F172A]">Nowa niezgodność — ${escapeHtml(selectedZone.shortName)}</div>
-                      <input id="mi-title" type="text" required placeholder="Co wymaga poprawy? (np. Brak piktogramu EW, uszkodzona linia 5S)" class="w-full px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs" />
-                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <input id="mi-location" type="text" value="${escapeHtml(selectedZone.shortName)}" placeholder="Dokładne miejsce (np. Bramka A4)" class="px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs" />
-                        <select id="mi-prio" class="px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs font-semibold">
-                          <option value="critical">Priorytet: Krytyczny</option>
-                          <option value="high" selected>Priorytet: Pilny</option>
-                          <option value="normal">Priorytet: Standard</option>
-                        </select>
-                      </div>
-                      <input id="mi-remediation" type="text" placeholder="Zalecenie naprawcze (Co poprawić i jak)" class="w-full px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs" />
-                      <div class="flex justify-end gap-2">
-                        <button type="submit" class="btn-primary-flat px-4 py-1.5 rounded-lg text-xs">💾 Zapisz na mapie</button>
-                      </div>
-                    </form>
-                  `
-                  : ''
-              }
-
-              <!-- Inspector Filter Tabs -->
-              <div class="aero-tab-track w-full flex">
-                <button type="button" data-map-tab="open" class="aero-tab flex-1 py-1.5 text-xs ${mapPanelTab === 'open' ? 'active' : ''}">Otwarte (${selectedStatus.openCnt})</button>
-                <button type="button" data-map-tab="verified" class="aero-tab flex-1 py-1.5 text-xs ${mapPanelTab === 'verified' ? 'active' : ''}">Zweryfikowane (${selectedStatus.verifiedCnt})</button>
-                <button type="button" data-map-tab="all" class="aero-tab flex-1 py-1.5 text-xs ${mapPanelTab === 'all' ? 'active' : ''}">Wszystkie (${selectedStatus.allList.length})</button>
-              </div>
-
-              <!-- Nonconformity Cards List -->
-              <div class="space-y-3 max-h-[540px] overflow-y-auto pr-1">
-                ${
-                  panelItems.length === 0
-                    ? `
-                      <div class="p-6 rounded-xl bg-[#ECFDF5]/60 border border-[#A7F3D0] text-center space-y-1.5">
-                        <div class="text-sm font-bold text-[#047857]">✓ Brak niezgodności w tym widoku</div>
-                        <p class="text-xs text-[#065F46]">
-                          ${
-                            mapPanelTab === 'open'
-                              ? `Obszar „${escapeHtml(selectedZone.shortName)}” nie ma aktualnie otwartych usterek — standard utrzymany.`
-                              : `Brak zapisów w zakładce „${mapPanelTab}” dla tego obszaru.`
-                          }
-                        </p>
-                      </div>
-                    `
-                    : panelItems
-                        .map((c) => {
-                          const isVerified = c.status === 'verified' || c.status === 'closed';
-                          const isRec = rec.isCapaRecurring(c);
-                          const dm = getDeptMetaForCapa(c);
-                          return `
-                            <article class="p-3.5 rounded-xl bg-white border ${isVerified ? 'border-[#A7F3D0]' : 'border-[#E2E8F0]'} space-y-2.5 hover:border-[#93C5FD] transition-colors">
-                              <div class="flex flex-wrap items-center justify-between gap-1.5">
-                                <div class="flex flex-wrap items-center gap-1.5">
-                                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border inline-flex items-center gap-1" style="background-color:${dm.softBg}; border-color:${dm.softBorder}; color:${dm.textColor};">
-                                    <span class="w-1.5 h-1.5 rounded-full" style="background-color:${dm.color};"></span>
-                                    ${escapeHtml(dm.shortName)}
-                                  </span>
-                                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${isVerified ? 'status-ok' : c.priority === 'critical' ? 'status-alert' : 'status-warn'}">
-                                    ${isVerified ? '✓ Zweryfikowano' : c.priority === 'critical' ? 'Krytyczny' : c.priority === 'high' ? 'Pilny' : 'Standard'}
-                                  </span>
-                                  ${isRec ? renderRecidivismBadge('Powtarzalny') : ''}
-                                </div>
-                                <span class="font-mono text-[10px] text-[#64748B]">${escapeHtml(c.id)}</span>
-                              </div>
-
-                              <div>
-                                <h3 class="text-xs sm:text-[13px] font-bold text-[#0F172A] leading-snug">${escapeHtml(c.title)}</h3>
-                                <p class="text-[11px] text-[#64748B] mt-0.5">
-                                  Miejsce: <strong class="text-[#0F172A]">${escapeHtml(c.location || selectedZone.shortName)}</strong> • Termin: <span class="font-mono">${escapeHtml(c.dueDate || '—')}</span>
-                                </p>
-                              </div>
-
-                              ${
-                                c.remediation
-                                  ? `<p class="text-[11px] text-[#334155] bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2.5 py-1.5"><strong class="text-[#2563EB]">Plan naprawczy:</strong> ${escapeHtml(c.remediation)}</p>`
-                                  : ''
-                              }
-
-                              ${
-                                c.beforePhoto || c.afterPhoto
-                                  ? `
-                                    <div class="flex flex-wrap items-center gap-2 pt-0.5">
-                                      ${
-                                        c.beforePhoto
-                                          ? `<div class="flex items-center gap-1.5 p-1 rounded-lg bg-[#FEF2F2] border border-[#FECACA]"><img src="${c.beforePhoto}" alt="Przed" class="w-12 h-8 object-cover rounded" /><span class="text-[9px] font-bold text-[#B91C1C] pr-1">PRZED</span></div>`
-                                          : ''
-                                      }
-                                      ${
-                                        c.afterPhoto
-                                          ? `<div class="flex items-center gap-1.5 p-1 rounded-lg bg-[#ECFDF5] border border-[#A7F3D0]"><img src="${c.afterPhoto}" alt="Po" class="w-12 h-8 object-cover rounded" /><span class="text-[9px] font-bold text-[#15803D] pr-1">✓ PO</span></div>`
-                                          : ''
-                                      }
-                                    </div>
-                                  `
-                                  : ''
-                              }
-
-                              <div class="flex items-center justify-between gap-2 pt-1 border-t border-[#F1F5F9]">
-                                <span class="text-[10px] text-[#64748B] truncate">${escapeHtml(c.owner || '')}</span>
-                                <button type="button" data-map-go-proof="${c.id}" class="btn-action-outline px-2.5 py-1 rounded-lg text-[11px] shrink-0">
-                                  ${isVerified ? 'Zobacz w Proof of Fix →' : 'Napraw / Wgraj PO →'}
-                                </button>
-                              </div>
-                            </article>
-                          `;
-                        })
-                        .join('')
-                }
-              </div>
-            </section>
-          </aside>
+          <!-- Right: Live Nonconformity Inspector Panel -->
+          <aside id="map-inspector-slot" class="xl:col-span-5 space-y-4"></aside>
         </div>
       </div>
     `;
 
-    // Bind zone selection (both SVG areas and quick chips below map)
-    container.querySelectorAll('[data-map-zone]').forEach((el) => {
-      el.addEventListener('click', () => {
-        selectedMapZoneId = el.getAttribute('data-map-zone');
+    function renderZoneChips() {
+      const chipsWrap = document.getElementById('map-zone-chips');
+      if (!chipsWrap) return;
+      chipsWrap.innerHTML = state.zones
+        .map((z) => {
+          const st = getZoneMapStatus(z.id);
+          const isSel = selectedMapZoneId === z.id;
+          const dotColor = st.openCnt === 0 ? '#10B981' : st.criticalCnt > 0 || st.openCnt >= 3 ? '#EF4444' : '#F59E0B';
+          return `
+            <button
+              type="button"
+              data-map-chip-zone="${z.id}"
+              class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                isSel
+                  ? 'bg-[#EFF6FF] border-[#2563EB] text-[#1D4ED8]'
+                  : 'bg-white border-[#E2E8F0] text-[#334155] hover:border-[#93C5FD]'
+              }"
+            >
+              <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${dotColor};"></span>
+              <span>${escapeHtml(z.shortName)}</span>
+              <span class="font-mono text-[10px] px-1.5 py-0.5 rounded-full ${
+                st.openCnt > 0 ? 'bg-[#FEE2E2] text-[#B91C1C]' : 'bg-[#ECFDF5] text-[#047857]'
+              }">${st.openCnt}</span>
+            </button>
+          `;
+        })
+        .join('');
+
+      chipsWrap.querySelectorAll('[data-map-chip-zone]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const zId = btn.getAttribute('data-map-chip-zone');
+          selectedMapZoneId = zId;
+          mapAddIssueOpen = false;
+          // Find corresponding 3D area preferring current active level
+          const match =
+            areas3D.find((a) => a.zoneId === zId && (mapLevel === 'both' || a.level === mapLevel)) ||
+            areas3D.find((a) => a.zoneId === zId);
+          if (match) {
+            selectedMapAreaKey = match.key;
+            if (activeMap3D) activeMap3D.selectArea(match.key, true);
+          }
+          renderZoneChips();
+          renderInspectorPanel();
+        });
+      });
+    }
+
+    function renderInspectorPanel() {
+      const slot = document.getElementById('map-inspector-slot');
+      if (!slot) return;
+      const selectedZone = getZone(selectedMapZoneId);
+      const selectedStatus = getZoneMapStatus(selectedMapZoneId);
+      const activeArea = areas3D.find((a) => a.key === selectedMapAreaKey && a.zoneId === selectedMapZoneId);
+      const panelItems =
+        mapPanelTab === 'open'
+          ? selectedStatus.openList
+          : mapPanelTab === 'verified'
+          ? selectedStatus.verifiedList
+          : selectedStatus.allList;
+
+      slot.innerHTML = `
+        <section class="exec-card p-5 space-y-4">
+          <div class="flex items-start justify-between gap-3 pb-3.5 border-b border-[#E2E8F0]">
+            <div class="flex items-start gap-3 min-w-0">
+              <span class="w-10 h-10 rounded-xl bg-[#EFF6FF] border border-[#DBEAFE] text-[#2563EB] flex items-center justify-center shrink-0">
+                ${selectedZone.icon || ''}
+              </span>
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#F1F5F9] text-[#475569]">${escapeHtml(selectedZone.code)}</span>
+                  <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded-full ${selectedStatus.score >= 90 ? 'status-ok' : 'status-warn'}">${selectedStatus.score}% zgodności</span>
+                </div>
+                <h2 class="text-base sm:text-lg font-bold text-[#0F172A] mt-1 leading-snug">${escapeHtml(selectedZone.name)}</h2>
+                ${
+                  activeArea
+                    ? `<p class="text-[11px] font-semibold text-[#2563EB] mt-0.5">Sekcja 3D: ${escapeHtml(activeArea.title)}</p>`
+                    : ''
+                }
+                <p class="text-[11px] text-[#64748B] truncate">${escapeHtml(selectedZone.defaultManager || '')}</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="map-start-zone-audit" class="btn-primary-flat px-3.5 py-2 rounded-xl text-xs">
+              ✈ Nowy audyt w obszarze
+            </button>
+            <button type="button" id="map-open-zone-hub" class="btn-action-outline px-3 py-2 rounded-xl text-xs">
+              Otwórz widok obszaru →
+            </button>
+            <button type="button" id="map-toggle-add-issue" class="btn-action-outline px-3 py-2 rounded-xl text-xs">
+              ${mapAddIssueOpen ? '✕ Anuluj' : '+ Zgłoś niezgodność'}
+            </button>
+          </div>
+
+          ${
+            mapAddIssueOpen
+              ? `
+                <form id="map-add-issue-form" class="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#DBEAFE] space-y-2.5">
+                  <div class="text-xs font-bold text-[#0F172A]">Nowa niezgodność — ${escapeHtml(selectedZone.shortName)}</div>
+                  <input id="mi-title" type="text" required placeholder="Co wymaga poprawy? (np. Brak piktogramu EW, uszkodzona linia 5S)" class="w-full px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs" />
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input id="mi-location" type="text" value="${escapeHtml(activeArea ? activeArea.shortLabel : selectedZone.shortName)}" placeholder="Dokładne miejsce" class="px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs" />
+                    <select id="mi-prio" class="px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs font-semibold">
+                      <option value="critical">Priorytet: Krytyczny</option>
+                      <option value="high" selected>Priorytet: Pilny</option>
+                      <option value="normal">Priorytet: Standard</option>
+                    </select>
+                  </div>
+                  <input id="mi-remediation" type="text" placeholder="Zalecenie naprawcze (Co poprawić i jak)" class="w-full px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs" />
+                  <div class="flex justify-end gap-2">
+                    <button type="submit" class="btn-primary-flat px-4 py-1.5 rounded-lg text-xs">💾 Zapisz na mapie 3D</button>
+                  </div>
+                </form>
+              `
+              : ''
+          }
+
+          <div class="aero-tab-track w-full flex">
+            <button type="button" data-map-tab="open" class="aero-tab flex-1 py-1.5 text-xs ${mapPanelTab === 'open' ? 'active' : ''}">Otwarte (${selectedStatus.openCnt})</button>
+            <button type="button" data-map-tab="verified" class="aero-tab flex-1 py-1.5 text-xs ${mapPanelTab === 'verified' ? 'active' : ''}">Zweryfikowane (${selectedStatus.verifiedCnt})</button>
+            <button type="button" data-map-tab="all" class="aero-tab flex-1 py-1.5 text-xs ${mapPanelTab === 'all' ? 'active' : ''}">Wszystkie (${selectedStatus.allList.length})</button>
+          </div>
+
+          <div class="space-y-3 max-h-[500px] overflow-y-auto pr-1">
+            ${
+              panelItems.length === 0
+                ? `
+                  <div class="p-6 rounded-xl bg-[#ECFDF5]/60 border border-[#A7F3D0] text-center space-y-1.5">
+                    <div class="text-sm font-bold text-[#047857]">✓ Brak niezgodności w tym widoku</div>
+                    <p class="text-xs text-[#065F46]">
+                      ${
+                        mapPanelTab === 'open'
+                          ? `Obszar „${escapeHtml(selectedZone.shortName)}” nie ma aktualnie otwartych usterek — standard utrzymany.`
+                          : `Brak zapisów w zakładce „${mapPanelTab}” dla tego obszaru.`
+                      }
+                    </p>
+                  </div>
+                `
+                : panelItems
+                    .map((c) => {
+                      const isVerified = c.status === 'verified' || c.status === 'closed';
+                      const isRec = rec.isCapaRecurring(c);
+                      const dm = getDeptMetaForCapa(c);
+                      return `
+                        <article class="p-3.5 rounded-xl bg-white border ${isVerified ? 'border-[#A7F3D0]' : 'border-[#E2E8F0]'} space-y-2.5 hover:border-[#93C5FD] transition-colors">
+                          <div class="flex flex-wrap items-center justify-between gap-1.5">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border inline-flex items-center gap-1" style="background-color:${dm.softBg}; border-color:${dm.softBorder}; color:${dm.textColor};">
+                                <span class="w-1.5 h-1.5 rounded-full" style="background-color:${dm.color};"></span>
+                                ${escapeHtml(dm.shortName)}
+                              </span>
+                              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${isVerified ? 'status-ok' : c.priority === 'critical' ? 'status-alert' : 'status-warn'}">
+                                ${isVerified ? '✓ Zweryfikowano' : c.priority === 'critical' ? 'Krytyczny' : c.priority === 'high' ? 'Pilny' : 'Standard'}
+                              </span>
+                              ${isRec ? renderRecidivismBadge('Powtarzalny') : ''}
+                            </div>
+                            <span class="font-mono text-[10px] text-[#64748B]">${escapeHtml(c.id)}</span>
+                          </div>
+
+                          <div>
+                            <h3 class="text-xs sm:text-[13px] font-bold text-[#0F172A] leading-snug">${escapeHtml(c.title)}</h3>
+                            <p class="text-[11px] text-[#64748B] mt-0.5">
+                              Miejsce: <strong class="text-[#0F172A]">${escapeHtml(c.location || selectedZone.shortName)}</strong> • Termin: <span class="font-mono">${escapeHtml(c.dueDate || '—')}</span>
+                            </p>
+                          </div>
+
+                          ${
+                            c.remediation
+                              ? `<p class="text-[11px] text-[#334155] bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2.5 py-1.5"><strong class="text-[#2563EB]">Plan naprawczy:</strong> ${escapeHtml(c.remediation)}</p>`
+                              : ''
+                          }
+
+                          ${
+                            c.beforePhoto || c.afterPhoto
+                              ? `
+                                <div class="flex flex-wrap items-center gap-2 pt-0.5">
+                                  ${
+                                    c.beforePhoto
+                                      ? `<div class="flex items-center gap-1.5 p-1 rounded-lg bg-[#FEF2F2] border border-[#FECACA]"><img src="${c.beforePhoto}" alt="Przed" class="w-12 h-8 object-cover rounded" /><span class="text-[9px] font-bold text-[#B91C1C] pr-1">PRZED</span></div>`
+                                      : ''
+                                  }
+                                  ${
+                                    c.afterPhoto
+                                      ? `<div class="flex items-center gap-1.5 p-1 rounded-lg bg-[#ECFDF5] border border-[#A7F3D0]"><img src="${c.afterPhoto}" alt="Po" class="w-12 h-8 object-cover rounded" /><span class="text-[9px] font-bold text-[#15803D] pr-1">✓ PO</span></div>`
+                                      : ''
+                                  }
+                                </div>
+                              `
+                              : ''
+                          }
+
+                          <div class="flex items-center justify-between gap-2 pt-1 border-t border-[#F1F5F9]">
+                            <span class="text-[10px] text-[#64748B] truncate">${escapeHtml(c.owner || '')}</span>
+                            <button type="button" data-map-go-proof="${c.id}" class="btn-action-outline px-2.5 py-1 rounded-lg text-[11px] shrink-0">
+                              ${isVerified ? 'Zobacz w Proof of Fix →' : 'Napraw / Wgraj PO →'}
+                            </button>
+                          </div>
+                        </article>
+                      `;
+                    })
+                    .join('')
+            }
+          </div>
+        </section>
+      `;
+
+      slot.querySelectorAll('[data-map-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          mapPanelTab = btn.getAttribute('data-map-tab') || 'open';
+          renderInspectorPanel();
+        });
+      });
+
+      document.getElementById('map-start-zone-audit')?.addEventListener('click', () => {
+        if (openAuditStudio) openAuditStudio({ zoneId: selectedMapZoneId });
+      });
+
+      document.getElementById('map-open-zone-hub')?.addEventListener('click', () => {
+        navigate('zones-hub', { zoneId: selectedMapZoneId });
+      });
+
+      document.getElementById('map-toggle-add-issue')?.addEventListener('click', () => {
+        mapAddIssueOpen = !mapAddIssueOpen;
+        renderInspectorPanel();
+      });
+
+      document.getElementById('map-add-issue-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const title = (document.getElementById('mi-title')?.value || '').trim();
+        const location = (document.getElementById('mi-location')?.value || '').trim() || selectedZone.shortName;
+        const priority = document.getElementById('mi-prio')?.value || 'high';
+        const remediation = (document.getElementById('mi-remediation')?.value || '').trim() || `Usunąć niezgodność w obszarze ${selectedZone.shortName}.`;
+        if (!title) {
+          showToast('Wpisz opis niezgodności.', 'error');
+          return;
+        }
+        const nextId = `CAPA-GDN-${String(105 + state.capa.length).padStart(3, '0')}`;
+        const curUser = window.FlyAuAuth ? window.FlyAuAuth.getCurrentUser() : null;
+        const beforePhoto = createSimulatedEvidencePhoto(title, location, 'OPS', 'before');
+        state.capa.unshift({
+          id: nextId,
+          zoneId: selectedMapZoneId,
+          category: 'OPS',
+          priority,
+          title,
+          remediation,
+          owner: selectedZone.defaultManager || 'Kierownik Strefy',
+          department: curUser ? curUser.department : 'Operacje Terminalowe',
+          createdBy: curUser ? curUser.fullName : 'Audytor Terenowy',
+          location,
+          dueDate: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10),
+          auditRef: null,
+          status: 'open',
+          beforePhoto,
+          afterPhoto: ''
+        });
         mapAddIssueOpen = false;
-        renderTerminalMapView(container, ctx);
+        mapPanelTab = 'open';
+        saveState();
+        if (activeMap3D) activeMap3D.updateStatuses(buildStatusesByZoneMap(), mapZoneFilter);
+        renderZoneChips();
+        renderInspectorPanel();
+        showToast(`Dodano niezgodność ${nextId} w obszarze ${selectedZone.shortName}.`);
+      });
+
+      slot.querySelectorAll('[data-map-go-proof]').forEach((btn) => {
+        btn.addEventListener('click', () => navigate('proof'));
+      });
+    }
+
+    // Mount Three.js 3D Viewport
+    const vp = document.getElementById('map3d-viewport');
+    if (vp && !state.customMapImage) {
+      if (window.THREE && window.FlyAuTerminal3D) {
+        activeMap3D = window.FlyAuTerminal3D.createMaquette({
+          viewportEl: vp,
+          initialLevel: mapLevel,
+          initialSelectedKey: selectedMapAreaKey,
+          getStatusForZone: buildStatusesByZoneMap,
+          onSelectArea(areaMeta) {
+            selectedMapAreaKey = areaMeta.key;
+            selectedMapZoneId = areaMeta.zoneId;
+            mapAddIssueOpen = false;
+            renderZoneChips();
+            renderInspectorPanel();
+          }
+        });
+      } else {
+        vp.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center p-8 text-center space-y-2">
+            <div class="text-sm font-bold text-[#0F172A]">Silnik 3D oczekuje na połączenie z biblioteką Three.js</div>
+            <p class="text-xs text-[#64748B] max-w-md">W trybie bez sieci możesz swobodnie wybierać dowolny obszar z listy poniżej, aby przejrzeć wszystkie niezgodności.</p>
+          </div>
+        `;
+      }
+    }
+
+    renderZoneChips();
+    renderInspectorPanel();
+
+    // Level Switcher (updates 3D scene seamlessly)
+    container.querySelectorAll('[data-map-level]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        mapLevel = btn.getAttribute('data-map-level') || 'level0';
+        container.querySelectorAll('[data-map-level]').forEach((b) => {
+          b.classList.toggle('active', b.getAttribute('data-map-level') === mapLevel);
+        });
+        if (activeMap3D) activeMap3D.setLevel(mapLevel);
       });
     });
 
+    // Status Filter Pills
     container.querySelectorAll('[data-map-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {
         mapZoneFilter = btn.getAttribute('data-map-filter') || 'all';
-        renderTerminalMapView(container, ctx);
+        container.querySelectorAll('[data-map-filter]').forEach((b) => {
+          b.classList.toggle('active', b.getAttribute('data-map-filter') === mapZoneFilter);
+        });
+        if (activeMap3D) activeMap3D.updateStatuses(buildStatusesByZoneMap(), mapZoneFilter);
       });
     });
 
-    container.querySelectorAll('[data-map-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        mapPanelTab = btn.getAttribute('data-map-tab') || 'open';
-        renderTerminalMapView(container, ctx);
-      });
-    });
-
-    document.getElementById('map-start-zone-audit')?.addEventListener('click', () => {
-      if (openAuditStudio) openAuditStudio({ zoneId: selectedMapZoneId });
-    });
-
-    document.getElementById('map-open-zone-hub')?.addEventListener('click', () => {
-      navigate('zones-hub', { zoneId: selectedMapZoneId });
-    });
-
-    document.getElementById('map-toggle-add-issue')?.addEventListener('click', () => {
-      mapAddIssueOpen = !mapAddIssueOpen;
-      renderTerminalMapView(container, ctx);
-    });
-
-    document.getElementById('map-add-issue-form')?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const title = (document.getElementById('mi-title')?.value || '').trim();
-      const location = (document.getElementById('mi-location')?.value || '').trim() || selectedZone.shortName;
-      const priority = document.getElementById('mi-prio')?.value || 'high';
-      const remediation = (document.getElementById('mi-remediation')?.value || '').trim() || `Usunąć niezgodność w obszarze ${selectedZone.shortName}.`;
-      if (!title) {
-        showToast('Wpisz opis niezgodności.', 'error');
-        return;
-      }
-      const nextId = `CAPA-GDN-${String(105 + state.capa.length).padStart(3, '0')}`;
-      const curUser = window.FlyAuAuth ? window.FlyAuAuth.getCurrentUser() : null;
-      const beforePhoto = createSimulatedEvidencePhoto(title, location, 'OPS', 'before');
-      state.capa.unshift({
-        id: nextId,
-        zoneId: selectedMapZoneId,
-        category: 'OPS',
-        priority,
-        title,
-        remediation,
-        owner: selectedZone.defaultManager || 'Kierownik Strefy',
-        department: curUser ? curUser.department : 'Operacje Terminalowe',
-        createdBy: curUser ? curUser.fullName : 'Audytor Terenowy',
-        location,
-        dueDate: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10),
-        auditRef: null,
-        status: 'open',
-        beforePhoto,
-        afterPhoto: ''
-      });
-      mapAddIssueOpen = false;
-      mapPanelTab = 'open';
-      saveState();
-      renderTerminalMapView(container, ctx);
-      showToast(`Dodano niezgodność ${nextId} w obszarze ${selectedZone.shortName}.`);
-    });
-
-    container.querySelectorAll('[data-map-go-proof]').forEach((btn) => {
-      btn.addEventListener('click', () => navigate('proof'));
-    });
+    // Camera HUD controls
+    document.getElementById('cam3d-zoom-in')?.addEventListener('click', () => activeMap3D && activeMap3D.zoomIn());
+    document.getElementById('cam3d-zoom-out')?.addEventListener('click', () => activeMap3D && activeMap3D.zoomOut());
+    document.getElementById('cam3d-iso')?.addEventListener('click', () => activeMap3D && activeMap3D.resetIso());
+    document.getElementById('cam3d-top')?.addEventListener('click', () => activeMap3D && activeMap3D.resetTop());
+    document.getElementById('cam3d-reset')?.addEventListener('click', () => activeMap3D && activeMap3D.resetIso());
 
     document.getElementById('map-upload-floorplan')?.addEventListener('change', async (e) => {
       const file = e.target.files && e.target.files[0];
@@ -1277,7 +1133,7 @@
       state.customMapImage = '';
       saveState();
       renderTerminalMapView(container, ctx);
-      showToast('Przywrócono schemat Portu Lotniczego Gdańsk (GDN).');
+      showToast('Przywrócono interaktywną makietę 3D Portu GDN.');
     });
   }
 
@@ -1593,6 +1449,7 @@
     renderFlatSparkline,
     renderProofOfFixView,
     renderTerminalMapView,
+    destroyMap3D,
     generateExecutiveSummaryAI,
     renderExecutiveAIView,
     renderBoardroomView
