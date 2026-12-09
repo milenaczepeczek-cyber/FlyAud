@@ -258,8 +258,22 @@
     const ent = window.FlyAuEnterprise;
     const { zoneAnalytics, allDeficiencies } = ctx.computeZoneDeptAnalytics();
 
-    // Keep canonical 7 Terminal T2 GDN zones order first
-    const preferredOrder = ['kissfly', 'pkm', 'departures', 'security', 'schengen', 'nonschengen', 'arrivals_bhs'];
+    // Keep canonical 13 Airport Zones order first (Poziom 0: 8, Poziom 1: 5)
+    const preferredOrder = [
+      'kissfly',
+      'checkin',
+      'security',
+      'fasttrack',
+      'arrivals',
+      'baggage_claim',
+      'cargo',
+      'hangar_mro',
+      'gates',
+      'schengen',
+      'border_control',
+      'non_schengen',
+      'bus_gates'
+    ];
     const orderedZoneAnalytics = [...zoneAnalytics].sort((a, b) => {
       const ia = preferredOrder.indexOf(a.zone.id);
       const ib = preferredOrder.indexOf(b.zone.id);

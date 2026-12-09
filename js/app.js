@@ -6,7 +6,7 @@
 */
 
 (function () {
-  const STORAGE_KEY = 'flyau_gdn_state_v6';
+  const STORAGE_KEY = 'flyau_gdn_state_v7';
   const V4_STORAGE_KEY = 'flyau_gdn_state_v4';
   const LEGACY_STORAGE_KEY = 'flyau_epgd_state_v3';
   const DRAFT_STORAGE_KEY = 'flyau_gdn_active_draft';
@@ -1416,8 +1416,8 @@
         state.mapPins.push({
           id: `PIN-${Date.now().toString(36)}`,
           zoneId: payload.zoneId,
-          xPct: payload.zoneId === 'schengen' || payload.zoneId === 'nonschengen' ? 62 : payload.zoneId === 'arrivals_bhs' ? 68 : payload.zoneId === 'security' ? 42 : 34,
-          yPct: payload.zoneId === 'schengen' || payload.zoneId === 'nonschengen' ? 28 : payload.zoneId === 'arrivals_bhs' ? 66 : payload.zoneId === 'security' ? 54 : 76,
+          xPct: ['schengen', 'non_schengen', 'border_control', 'bus_gates', 'gates'].includes(payload.zoneId) ? 62 : ['baggage_claim', 'cargo'].includes(payload.zoneId) ? 68 : ['security', 'fasttrack'].includes(payload.zoneId) ? 42 : 34,
+          yPct: ['schengen', 'non_schengen', 'border_control', 'bus_gates', 'gates', 'hangar_mro'].includes(payload.zoneId) ? 28 : ['baggage_claim', 'cargo'].includes(payload.zoneId) ? 66 : ['security', 'fasttrack'].includes(payload.zoneId) ? 54 : 76,
           title: payload.description,
           priority: payload.priority || 'high',
           capaId: nextId,
@@ -1576,7 +1576,7 @@
 
     // 4 GDN KPI metrics
     const secStats = computeZoneStats('security');
-    const bhsStats = computeZoneStats('arrivals_bhs');
+    const bhsStats = computeZoneStats('baggage_claim');
     const verifiedCapaCount = state.capa.filter((c) => c.status === 'verified' || c.status === 'closed').length;
     const totalCapaCount = Math.max(1, state.capa.length);
     const proofProgressPct = Math.round((verifiedCapaCount / totalCapaCount) * 100);
@@ -1832,17 +1832,17 @@
             ${renderSpark([82, 84, 86, 87, secStats.avgScore], '#60A5FA')}
           </div>
 
-          <!-- KPI 3: BHS & Arrivals -->
-          <div role="button" tabindex="0" data-nav="zones-hub" data-zone="arrivals_bhs" class="exec-card exec-card-interactive p-5 flex flex-col justify-between gap-3">
+          <!-- KPI 3: Baggage Claim & BHS -->
+          <div role="button" tabindex="0" data-nav="zones-hub" data-zone="baggage_claim" class="exec-card exec-card-interactive p-5 flex flex-col justify-between gap-3">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
-                <p class="text-[13px] font-semibold text-[#0F172A] truncate">Przyloty &amp; Sortownia BHS</p>
+                <p class="text-[13px] font-semibold text-[#0F172A] truncate">Baggage Claim &amp; BHS</p>
                 <div class="mt-2 flex items-baseline gap-1">
                   <span class="text-3xl font-bold tracking-tight text-[#0F172A]">${(bhsStats.avgScore / 10).toFixed(1)}</span>
                   <span class="text-sm font-medium text-[#94A3B8]">/ 10</span>
                 </div>
                 <span class="${bhsStats.avgScore >= 90 ? 'status-ok' : 'status-warn'} inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full mt-2">${bhsStats.avgScore >= 90 ? 'Pełna zgodność' : 'Nadzór 5S / BHP'}</span>
-                <span class="text-[11px] text-[#64748B] block mt-1.5">Bagaże i karuzele 1–5</span>
+                <span class="text-[11px] text-[#64748B] block mt-1.5">Bagaże i karuzele 1–4</span>
               </div>
               ${renderDonut(bhsStats.avgScore, '#60A5FA')}
             </div>

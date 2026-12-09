@@ -629,6 +629,7 @@
   let mapZoneFilter = 'all'; // 'all' | 'issues' | 'clean'
   let mapPanelTab = 'open'; // 'open' | 'verified' | 'all'
   let mapAddIssueOpen = false;
+  let mapExpanded = false;
   let activeMap3D = null;
 
   function destroyMap3D() {
@@ -709,16 +710,16 @@
         <!-- Header & Level Focus Switcher -->
         <section class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
           <div>
-            <span class="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#3B82F6]">INTERAKTYWNA MAKIETA 3D • TERMINAL T2 GDN (${state.zones.length} STREF)</span>
-            <h1 class="text-2xl sm:text-3xl font-bold text-[#0F172A] mt-0.5">Mapa Obiektu 3D i Niezgodności Stref</h1>
-            <p class="text-sm text-[#64748B] mt-1">Obracaj makietę 360°, przybliżaj i kliknij jedną z 7 stref Terminalu T2 — wyniki % działów i lista zadań są zsynchronizowane z całym systemem.</p>
+            <span class="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#3B82F6]">INTERAKTYWNA MAKIETA 3D • CUTAWAY LOTNISKO GDN (${state.zones.length} OBSZARÓW)</span>
+            <h1 class="text-2xl sm:text-3xl font-bold text-[#0F172A] mt-0.5">Mapa Obiektu 3D — Przekrój Izometryczny</h1>
+            <p class="text-sm text-[#64748B] mt-1">Obracaj makietę 360°, zaglądaj do otwartych pomieszczeń bez dachów i klikaj dowolny z ${state.zones.length} obszarów, aby zobaczyć wyniki oraz niezgodności.</p>
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <div class="aero-tab-track">
-              <button type="button" data-map-level="all" class="aero-tab px-3 py-1.5 text-xs ${mapLevel === 'all' ? 'active' : ''}">Cały Terminal (${state.zones.length})</button>
-              <button type="button" data-map-level="level0" class="aero-tab px-3 py-1.5 text-xs ${mapLevel === 'level0' ? 'active' : ''}">Poziom 0 — Hala Główna</button>
-              <button type="button" data-map-level="level1" class="aero-tab px-3 py-1.5 text-xs ${mapLevel === 'level1' ? 'active' : ''}">Poziom 1 — Pirs Odlotów</button>
+            <div class="aero-tab-track flex-wrap">
+              <button type="button" data-map-level="level0" class="aero-tab px-3 py-1.5 text-xs ${mapLevel === 'level0' ? 'active' : ''}">Poziom 0: Hala Główna &amp; Strefa Techniczna</button>
+              <button type="button" data-map-level="level1" class="aero-tab px-3 py-1.5 text-xs ${mapLevel === 'level1' ? 'active' : ''}">Poziom 1: Pirs Odlotów &amp; Płyta Airside</button>
+              <button type="button" data-map-level="all" class="aero-tab px-3 py-1.5 text-xs ${mapLevel === 'all' ? 'active' : ''}">Widok pełny 3D (Oba poziomy)</button>
             </div>
             <label class="btn-action-outline px-3 py-1.5 rounded-xl text-xs cursor-pointer">
               🗺 Wgraj własny rzut
@@ -732,105 +733,127 @@
           </div>
         </section>
 
-        <!-- Main Grid: 3D Architectural Maquette + Live Nonconformity Inspector -->
-        <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          <!-- Left: 3D Maquette Stage -->
-          <section class="xl:col-span-7 exec-card p-4 sm:p-5 space-y-3.5">
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E2E8F0]">
-              <div class="flex items-center gap-2">
-                <span class="font-bold text-xs text-[#0F172A]">Model 3D GDN T2</span>
-                <span id="map-total-open-badge" class="font-mono text-[11px] px-2 py-0.5 rounded-full bg-[#EFF6FF] text-[#2563EB] font-semibold">${totalOpenAll} otwartych łącznie</span>
-              </div>
+        <!-- Full-Width Big 3D Architectural Cutaway Maquette -->
+        <section class="exec-card p-4 sm:p-5 space-y-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E2E8F0]">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-bold text-xs text-[#0F172A]">Model 3D GDN — Cutaway (${state.zones.length} obszarów)</span>
+              <span id="map-total-open-badge" class="font-mono text-[11px] px-2 py-0.5 rounded-full bg-[#EFF6FF] text-[#2563EB] font-semibold">${totalOpenAll} otwartych łącznie</span>
+              <span id="map-selected-pill" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] px-2.5 py-0.5 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] text-[#334155]"></span>
+            </div>
 
+            <div class="flex flex-wrap items-center gap-2">
               <div class="aero-tab-track">
                 <button type="button" data-map-filter="all" class="aero-tab px-2.5 py-1 text-[11px] ${mapZoneFilter === 'all' ? 'active' : ''}">Wszystkie (${state.zones.length})</button>
                 <button type="button" data-map-filter="issues" class="aero-tab px-2.5 py-1 text-[11px] ${mapZoneFilter === 'issues' ? 'active' : ''}">Z uwagami (${totalZonesWithIssues})</button>
                 <button type="button" data-map-filter="clean" class="aero-tab px-2.5 py-1 text-[11px] ${mapZoneFilter === 'clean' ? 'active' : ''}">Czyste (${totalCleanZones})</button>
               </div>
+              <button type="button" id="cam3d-expand" class="btn-action-outline px-2.5 py-1 rounded-lg text-[11px] font-semibold">
+                ${mapExpanded ? '⤢ Standardowy rozmiar' : '⛶ Powiększ mapę 3D'}
+              </button>
             </div>
+          </div>
 
-            <!-- 3D Canvas Stage (or Custom Uploaded Floorplan) -->
-            <div class="relative">
-              ${
-                state.customMapImage
-                  ? `<div class="rounded-xl overflow-hidden border border-[#E2E8F0] bg-white"><img src="${state.customMapImage}" alt="Własny rzut obiektu GDN" class="w-full h-auto max-h-[540px] object-contain mx-auto block" /></div>`
-                  : `
-                    <div class="relative">
-                      <div id="map3d-viewport" class="map3d-stage"></div>
+          <!-- 3D Canvas Stage (or Custom Uploaded Floorplan) -->
+          <div class="relative">
+            ${
+              state.customMapImage
+                ? `<div class="rounded-xl overflow-hidden border border-[#E2E8F0] bg-white"><img src="${state.customMapImage}" alt="Własny rzut obiektu GDN" class="w-full h-auto max-h-[680px] object-contain mx-auto block" /></div>`
+                : `
+                  <div class="relative">
+                    <div id="map3d-viewport" class="map3d-stage ${mapExpanded ? 'is-expanded' : ''}"></div>
 
-                      <!-- Top-Right 3D Camera Controls -->
-                      <div class="absolute top-3 right-3 z-20 flex flex-col gap-1.5">
-                        <div class="flex items-center gap-1">
-                          <button type="button" id="cam3d-zoom-in" title="Przybliż (+)" class="map3d-hud-btn w-8 h-8 rounded-lg text-sm flex items-center justify-center">+</button>
-                          <button type="button" id="cam3d-zoom-out" title="Oddal (−)" class="map3d-hud-btn w-8 h-8 rounded-lg text-sm flex items-center justify-center">−</button>
-                        </div>
-                        <button type="button" id="cam3d-iso" class="map3d-hud-btn px-2.5 py-1.5 rounded-lg text-[11px]">Izometria</button>
-                        <button type="button" id="cam3d-top" class="map3d-hud-btn px-2.5 py-1.5 rounded-lg text-[11px]">Z góry</button>
-                        <button type="button" id="cam3d-reset" class="map3d-hud-btn px-2.5 py-1.5 rounded-lg text-[11px]">↺ Resetuj 3D</button>
+                    <!-- Top-Right 3D Camera Controls -->
+                    <div class="absolute top-3 right-3 z-20 flex flex-col gap-1.5">
+                      <div class="flex items-center gap-1">
+                        <button type="button" id="cam3d-zoom-in" title="Przybliż (+)" class="map3d-hud-btn w-8 h-8 rounded-lg text-sm flex items-center justify-center">+</button>
+                        <button type="button" id="cam3d-zoom-out" title="Oddal (−)" class="map3d-hud-btn w-8 h-8 rounded-lg text-sm flex items-center justify-center">−</button>
                       </div>
+                      <button type="button" id="cam3d-iso" class="map3d-hud-btn px-2.5 py-1.5 rounded-lg text-[11px]">Izometria</button>
+                      <button type="button" id="cam3d-top" class="map3d-hud-btn px-2.5 py-1.5 rounded-lg text-[11px]">Z góry</button>
+                      <button type="button" id="cam3d-reset" class="map3d-hud-btn px-2.5 py-1.5 rounded-lg text-[11px]">↺ Resetuj 3D</button>
+                    </div>
 
-                      <!-- Bottom-Left Gesture & Legend Hint -->
-                      <div class="absolute bottom-2.5 left-2.5 right-2.5 z-20 pointer-events-none flex flex-wrap items-center justify-between gap-2">
-                        <div class="px-2.5 py-1 rounded-lg bg-white/90 border border-[#E2E8F0] text-[10.5px] text-[#475569] font-medium">
-                          🖱 Lewy przycisk: obrót 360° • Prawy / 2 palce: przesuń • Scroll / szczypnięcie: zoom
-                        </div>
-                        <div class="px-2.5 py-1 rounded-lg bg-white/90 border border-[#E2E8F0] flex items-center gap-2.5 text-[10.5px] text-[#475569]">
-                          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#10B981]"></span> 0</span>
-                          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#F59E0B]"></span> 1–2</span>
-                          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#EF4444]"></span> Pilne</span>
-                        </div>
+                    <!-- Bottom Gesture & Legend Hint -->
+                    <div class="absolute bottom-2.5 left-2.5 right-2.5 z-20 pointer-events-none flex flex-wrap items-center justify-between gap-2">
+                      <div class="px-2.5 py-1 rounded-lg bg-white/90 border border-[#E2E8F0] text-[10.5px] text-[#475569] font-medium">
+                        🖱 Lewy przycisk: obrót 360° • Prawy / 2 palce: przesuń • Scroll / szczypnięcie: zoom
+                      </div>
+                      <div class="px-2.5 py-1 rounded-lg bg-white/90 border border-[#E2E8F0] flex items-center gap-2.5 text-[10.5px] text-[#475569]">
+                        <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#10B981]"></span> 0 niezg.</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#F59E0B]"></span> 1–2</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#EF4444]"></span> Pilne</span>
                       </div>
                     </div>
-                  `
-              }
-            </div>
+                  </div>
+                `
+            }
+          </div>
 
-            <!-- Synchronized Quick Area Chips Below Map (Exact 7 GDN Zones) -->
-            <div class="pt-1">
-              <p class="text-[11px] font-semibold text-[#64748B] mb-2">Wszystkie strefy Terminalu T2 (${state.zones.length}) — kliknij, aby wycentrować kamerę 3D i zobaczyć niezgodności:</p>
-              <div id="map-zone-chips" class="flex flex-wrap gap-1.5"></div>
-            </div>
-          </section>
+          <!-- Synchronized 13 Quick Area Chips Grouped by Level -->
+          <div class="pt-1 space-y-2.5">
+            <p class="text-[11px] font-semibold text-[#64748B]">Wszystkie ${state.zones.length} obszarów lotniska — kliknij, aby wycentrować kamerę 3D i otworzyć szczegóły poniżej:</p>
+            <div id="map-zone-chips" class="space-y-2"></div>
+          </div>
+        </section>
 
-          <!-- Right: Live Nonconformity Inspector Panel -->
-          <aside id="map-inspector-slot" class="xl:col-span-5 space-y-4"></aside>
-        </div>
+        <!-- Full-Width Spacious Nonconformity Inspector Panel Below -->
+        <aside id="map-inspector-slot" class="space-y-4"></aside>
       </div>
     `;
 
     function renderZoneChips() {
       const chipsWrap = document.getElementById('map-zone-chips');
       const totalBadge = document.getElementById('map-total-open-badge');
+      const selPill = document.getElementById('map-selected-pill');
       if (totalBadge) {
         totalBadge.textContent = `${state.capa.filter((c) => c.status === 'open').length} otwartych łącznie`;
       }
-      if (!chipsWrap) return;
       const analyticsMap = getLiveAnalyticsByZone();
-      chipsWrap.innerHTML = state.zones
-        .map((z) => {
-          const st = getZoneMapStatus(z.id, analyticsMap);
-          const isSel = selectedMapZoneId === z.id;
-          const dotColor = st.openCnt === 0 ? '#10B981' : st.criticalCnt > 0 || st.openCnt >= 3 ? '#EF4444' : '#F59E0B';
-          return `
-            <button
-              type="button"
-              data-map-chip-zone="${z.id}"
-              class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-                isSel
-                  ? 'bg-[#EFF6FF] border-[#2563EB] text-[#1D4ED8]'
-                  : 'bg-white border-[#E2E8F0] text-[#334155] hover:border-[#93C5FD]'
-              }"
-            >
-              <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${dotColor};"></span>
-              <span>${escapeHtml(z.shortName)}</span>
-              <span class="font-mono text-[10px] text-[#64748B]">${st.score}%</span>
-              <span class="font-mono text-[10px] px-1.5 py-0.5 rounded-full ${
-                st.openCnt > 0 ? 'bg-[#FEE2E2] text-[#B91C1C]' : 'bg-[#ECFDF5] text-[#047857]'
-              }">${st.openCnt}</span>
-            </button>
-          `;
-        })
-        .join('');
+      if (selPill) {
+        const sz = getZone(selectedMapZoneId);
+        const sst = getZoneMapStatus(selectedMapZoneId, analyticsMap);
+        selPill.innerHTML = `Wybrany obszar: <strong class="text-[#0F172A]">${escapeHtml(sz.shortName)}</strong> • <span class="font-mono">${sst.score}%</span>`;
+      }
+      if (!chipsWrap) return;
+
+      const makeChipBtn = (z) => {
+        const st = getZoneMapStatus(z.id, analyticsMap);
+        const isSel = selectedMapZoneId === z.id;
+        const dotColor = st.openCnt === 0 ? '#10B981' : st.criticalCnt > 0 || st.openCnt >= 3 ? '#EF4444' : '#F59E0B';
+        return `
+          <button
+            type="button"
+            data-map-chip-zone="${z.id}"
+            class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+              isSel
+                ? 'bg-[#EFF6FF] border-[#2563EB] text-[#1D4ED8]'
+                : 'bg-white border-[#E2E8F0] text-[#334155] hover:border-[#93C5FD]'
+            }"
+          >
+            <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${dotColor};"></span>
+            <span>${escapeHtml(z.shortName)}</span>
+            <span class="font-mono text-[10px] text-[#64748B]">${st.score}%</span>
+            <span class="font-mono text-[10px] px-1.5 py-0.5 rounded-full ${
+              st.openCnt > 0 ? 'bg-[#FEE2E2] text-[#B91C1C]' : 'bg-[#ECFDF5] text-[#047857]'
+            }">${st.openCnt}</span>
+          </button>
+        `;
+      };
+
+      const level0Zones = state.zones.filter((z) => z.level !== 'level1');
+      const level1Zones = state.zones.filter((z) => z.level === 'level1');
+
+      chipsWrap.innerHTML = `
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-[#64748B] mr-1">Poziom 0 (${level0Zones.length}):</span>
+          ${level0Zones.map(makeChipBtn).join('')}
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-[#3B82F6] mr-1">Poziom 1 (${level1Zones.length}):</span>
+          ${level1Zones.map(makeChipBtn).join('')}
+        </div>
+      `;
 
       chipsWrap.querySelectorAll('[data-map-chip-zone]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -857,93 +880,97 @@
           : selectedStatus.allList;
 
       slot.innerHTML = `
-        <section class="exec-card p-5 space-y-4">
-          <div class="flex items-start justify-between gap-3 pb-3.5 border-b border-[#E2E8F0]">
-            <div class="flex items-start gap-3 min-w-0">
-              <span class="w-10 h-10 rounded-xl bg-[#EFF6FF] border border-[#DBEAFE] text-[#2563EB] flex items-center justify-center shrink-0">
-                ${selectedZone.icon || ''}
-              </span>
-              <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#F1F5F9] text-[#475569]">${escapeHtml(selectedZone.code)}</span>
-                  <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded-full ${selectedStatus.score >= 90 ? 'status-ok' : 'status-warn'}">${selectedStatus.score}% zgodności</span>
+        <section class="exec-card p-5 sm:p-6">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <!-- Left 5 Cols: Selected Zone Summary, Dept KPI Pills & Actions -->
+            <div class="lg:col-span-5 space-y-4">
+              <div class="flex items-start gap-3 pb-3.5 border-b border-[#E2E8F0]">
+                <span class="w-10 h-10 rounded-xl bg-[#EFF6FF] border border-[#DBEAFE] text-[#2563EB] flex items-center justify-center shrink-0">
+                  ${selectedZone.icon || ''}
+                </span>
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#F1F5F9] text-[#475569]">${escapeHtml(selectedZone.code)}</span>
+                    <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#EFF6FF] text-[#2563EB]">${selectedZone.level === 'level1' ? 'Poziom 1 • Airside' : 'Poziom 0 • Terminal/Tech'}</span>
+                    <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded-full ${selectedStatus.score >= 90 ? 'status-ok' : 'status-warn'}">${selectedStatus.score}% zgodności</span>
+                  </div>
+                  <h2 class="text-base sm:text-lg font-bold text-[#0F172A] mt-1 leading-snug">${escapeHtml(selectedZone.name)}</h2>
+                  <p class="text-[11px] text-[#64748B] truncate">${escapeHtml(selectedZone.defaultManager || '')}</p>
                 </div>
-                <h2 class="text-base sm:text-lg font-bold text-[#0F172A] mt-1 leading-snug">${escapeHtml(selectedZone.name)}</h2>
-                <p class="text-[11px] text-[#64748B] truncate">${escapeHtml(selectedZone.defaultManager || '')}</p>
               </div>
+
+              ${
+                selectedStatus.segments.length > 0
+                  ? `
+                    <div class="space-y-1.5">
+                      <span class="text-[10px] font-mono uppercase tracking-wider text-[#64748B] font-semibold">Zgodność działów w tej strefie (Single Source of Truth):</span>
+                      <div class="flex flex-wrap gap-1.5">
+                        ${selectedStatus.segments
+                          .map(
+                            (seg) => `
+                              <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] font-semibold" style="background-color:${seg.softBg}; border-color:${seg.softBorder}; color:${seg.textColor};">
+                                <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${seg.color};"></span>
+                                <span>${escapeHtml(seg.shortName)}</span>
+                                <span class="font-mono font-bold">${seg.score}%${seg.score === 100 ? ' ✓' : ''}</span>
+                              </span>
+                            `
+                          )
+                          .join('')}
+                      </div>
+                    </div>
+                  `
+                  : ''
+              }
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="map-start-zone-audit" class="btn-primary-flat px-3.5 py-2 rounded-xl text-xs">
+                  ✈ Nowy audyt w strefie
+                </button>
+                <button type="button" id="map-open-zone-hub" class="btn-action-outline px-3 py-2 rounded-xl text-xs">
+                  Otwórz widok strefy →
+                </button>
+                <button type="button" id="map-toggle-add-issue" class="btn-action-outline px-3 py-2 rounded-xl text-xs">
+                  ${mapAddIssueOpen ? '✕ Anuluj' : '+ Zgłoś niezgodność'}
+                </button>
+              </div>
+
+              ${
+                mapAddIssueOpen
+                  ? `
+                    <form id="map-add-issue-form" class="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#DBEAFE] space-y-2.5">
+                      <div class="text-xs font-bold text-[#0F172A]">Nowa niezgodność — ${escapeHtml(selectedZone.shortName)}</div>
+                      <input id="mi-title" type="text" required placeholder="Co wymaga poprawy? (np. Brak piktogramu, ULD poza linią)" class="w-full px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs" />
+                      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input id="mi-location" type="text" value="${escapeHtml(selectedZone.shortName)}" placeholder="Dokładne miejsce" class="px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs" />
+                        <select id="mi-dept" required class="px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs font-semibold">
+                          <option value="">— Wybierz dział z pełnej listy —</option>
+                          ${deptPalette.map((d) => `<option value="${d.id}">${escapeHtml(d.name)}</option>`).join('')}
+                        </select>
+                        <select id="mi-prio" class="px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs font-semibold">
+                          <option value="critical">Krytyczny (−16%)</option>
+                          <option value="high" selected>Pilny (−12%)</option>
+                          <option value="normal">Standard (−8%)</option>
+                        </select>
+                      </div>
+                      <input id="mi-remediation" type="text" placeholder="Zalecenie naprawcze (Co poprawić i jak)" class="w-full px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs" />
+                      <div class="flex justify-end gap-2">
+                        <button type="submit" class="btn-primary-flat px-4 py-1.5 rounded-lg text-xs">💾 Zapisz i przelicz KPI</button>
+                      </div>
+                    </form>
+                  `
+                  : ''
+              }
             </div>
-          </div>
 
-          <!-- Synchronized Live Department Scores for This Zone (Identical to Wskaźniki KPI & Obszary) -->
-          ${
-            selectedStatus.segments.length > 0
-              ? `
-                <div class="space-y-1.5">
-                  <span class="text-[10px] font-mono uppercase tracking-wider text-[#64748B] font-semibold">Zgodność działów w tej strefie (Single Source of Truth):</span>
-                  <div class="flex flex-wrap gap-1.5">
-                    ${selectedStatus.segments
-                      .map(
-                        (seg) => `
-                          <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] font-semibold" style="background-color:${seg.softBg}; border-color:${seg.softBorder}; color:${seg.textColor};">
-                            <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${seg.color};"></span>
-                            <span>${escapeHtml(seg.shortName)}</span>
-                            <span class="font-mono font-bold">${seg.score}%${seg.score === 100 ? ' ✓' : ''}</span>
-                          </span>
-                        `
-                      )
-                      .join('')}
-                  </div>
-                </div>
-              `
-              : ''
-          }
+            <!-- Right 7 Cols: CAPA Nonconformity List -->
+            <div class="lg:col-span-7 space-y-3">
+              <div class="aero-tab-track w-full flex">
+                <button type="button" data-map-tab="open" class="aero-tab flex-1 py-1.5 text-xs ${mapPanelTab === 'open' ? 'active' : ''}">Otwarte (${selectedStatus.openCnt})</button>
+                <button type="button" data-map-tab="verified" class="aero-tab flex-1 py-1.5 text-xs ${mapPanelTab === 'verified' ? 'active' : ''}">Zweryfikowane (${selectedStatus.verifiedCnt})</button>
+                <button type="button" data-map-tab="all" class="aero-tab flex-1 py-1.5 text-xs ${mapPanelTab === 'all' ? 'active' : ''}">Wszystkie (${selectedStatus.allList.length})</button>
+              </div>
 
-          <div class="flex flex-wrap items-center gap-2">
-            <button type="button" id="map-start-zone-audit" class="btn-primary-flat px-3.5 py-2 rounded-xl text-xs">
-              ✈ Nowy audyt w strefie
-            </button>
-            <button type="button" id="map-open-zone-hub" class="btn-action-outline px-3 py-2 rounded-xl text-xs">
-              Otwórz widok strefy →
-            </button>
-            <button type="button" id="map-toggle-add-issue" class="btn-action-outline px-3 py-2 rounded-xl text-xs">
-              ${mapAddIssueOpen ? '✕ Anuluj' : '+ Zgłoś niezgodność'}
-            </button>
-          </div>
-
-          ${
-            mapAddIssueOpen
-              ? `
-                <form id="map-add-issue-form" class="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#DBEAFE] space-y-2.5">
-                  <div class="text-xs font-bold text-[#0F172A]">Nowa niezgodność — ${escapeHtml(selectedZone.shortName)}</div>
-                  <input id="mi-title" type="text" required placeholder="Co wymaga poprawy? (np. Brak piktogramu, zator kuwet, uszkodzona linia 5S)" class="w-full px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs" />
-                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <input id="mi-location" type="text" value="${escapeHtml(selectedZone.shortName)}" placeholder="Dokładne miejsce" class="px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs" />
-                    <select id="mi-dept" required class="px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs font-semibold">
-                      <option value="">— Wybierz dział z pełnej listy —</option>
-                      ${deptPalette.map((d) => `<option value="${d.id}">${escapeHtml(d.name)}</option>`).join('')}
-                    </select>
-                    <select id="mi-prio" class="px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs font-semibold">
-                      <option value="critical">Krytyczny (−16%)</option>
-                      <option value="high" selected>Pilny (−12%)</option>
-                      <option value="normal">Standard (−8%)</option>
-                    </select>
-                  </div>
-                  <input id="mi-remediation" type="text" placeholder="Zalecenie naprawcze (Co poprawić i jak)" class="w-full px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs" />
-                  <div class="flex justify-end gap-2">
-                    <button type="submit" class="btn-primary-flat px-4 py-1.5 rounded-lg text-xs">💾 Zapisz i przelicz KPI</button>
-                  </div>
-                </form>
-              `
-              : ''
-          }
-
-          <div class="aero-tab-track w-full flex">
-            <button type="button" data-map-tab="open" class="aero-tab flex-1 py-1.5 text-xs ${mapPanelTab === 'open' ? 'active' : ''}">Otwarte (${selectedStatus.openCnt})</button>
-            <button type="button" data-map-tab="verified" class="aero-tab flex-1 py-1.5 text-xs ${mapPanelTab === 'verified' ? 'active' : ''}">Zweryfikowane (${selectedStatus.verifiedCnt})</button>
-            <button type="button" data-map-tab="all" class="aero-tab flex-1 py-1.5 text-xs ${mapPanelTab === 'all' ? 'active' : ''}">Wszystkie (${selectedStatus.allList.length})</button>
-          </div>
-
-          <div class="space-y-3 max-h-[460px] overflow-y-auto pr-1">
+              <div class="space-y-3 max-h-[460px] overflow-y-auto pr-1">
             ${
               panelItems.length === 0
                 ? `
@@ -1022,7 +1049,10 @@
                     })
                     .join('')
             }
+            <!-- Right 7 Cols closing wrappers -->
           </div>
+          </div>
+        </div>
         </section>
       `;
 
@@ -1117,7 +1147,7 @@
         vp.innerHTML = `
           <div class="h-full flex flex-col items-center justify-center p-8 text-center space-y-2">
             <div class="text-sm font-bold text-[#0F172A]">Silnik 3D oczekuje na połączenie z biblioteką Three.js</div>
-            <p class="text-xs text-[#64748B] max-w-md">W trybie bez sieci możesz swobodnie wybierać dowolną z 7 stref poniżej, aby przejrzeć jej wyniki i niezgodności.</p>
+            <p class="text-xs text-[#64748B] max-w-md">W trybie bez sieci możesz swobodnie wybierać dowolny z ${state.zones.length} obszarów poniżej, aby przejrzeć jego wyniki i niezgodności.</p>
           </div>
         `;
       }
@@ -1148,7 +1178,18 @@
       });
     });
 
-    // Camera HUD controls
+    // Camera HUD controls + Expand toggle
+    document.getElementById('cam3d-expand')?.addEventListener('click', () => {
+      mapExpanded = !mapExpanded;
+      const stageEl = document.getElementById('map3d-viewport');
+      const btnEl = document.getElementById('cam3d-expand');
+      if (stageEl) stageEl.classList.toggle('is-expanded', mapExpanded);
+      if (btnEl) btnEl.textContent = mapExpanded ? '⤢ Standardowy rozmiar' : '⛶ Powiększ mapę 3D';
+      if (activeMap3D && activeMap3D.resize) {
+        setTimeout(() => activeMap3D.resize(), 60);
+        setTimeout(() => activeMap3D.resize(), 260);
+      }
+    });
     document.getElementById('cam3d-zoom-in')?.addEventListener('click', () => activeMap3D && activeMap3D.zoomIn());
     document.getElementById('cam3d-zoom-out')?.addEventListener('click', () => activeMap3D && activeMap3D.zoomOut());
     document.getElementById('cam3d-iso')?.addEventListener('click', () => activeMap3D && activeMap3D.resetIso());

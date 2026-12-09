@@ -192,20 +192,33 @@ h4 {
 .map3d-stage {
   position: relative;
   width: 100%;
-  height: 560px;
-  min-height: 460px;
+  height: 68vh;
+  min-height: 600px;
+  max-height: 780px;
   background: linear-gradient(180deg, #EFF6FF 0%, #F8FAFC 55%, #FFFFFF 100%);
   border-radius: 12px;
   border: 1px solid #E2E8F0;
   overflow: hidden;
   touch-action: none;
   user-select: none;
+  transition: height 0.22s ease, min-height 0.22s ease;
+}
+
+.map3d-stage.is-expanded {
+  height: 84vh;
+  min-height: 700px;
+  max-height: 920px;
 }
 
 @media (max-width: 767px) {
   .map3d-stage {
-    height: 430px;
-    min-height: 380px;
+    height: 480px;
+    min-height: 440px;
+    max-height: none;
+  }
+  .map3d-stage.is-expanded {
+    height: 72vh;
+    min-height: 520px;
   }
 }
 
