@@ -304,7 +304,7 @@
               ${escapeHtml(zone.name)}
             </h1>
             <p class="text-sm text-[#64748B] mt-0.5">
-              Wybierz inną strefę, najeżdżając na zakładkę „Strefy” w panelu po lewej.
+              Rozwiń zakładkę „Obszary” w panelu po lewej, aby przełączyć strefę.
             </p>
           </div>
           <div class="flex items-center gap-2 shrink-0">
@@ -567,7 +567,7 @@
               ${escapeHtml(dept.name)}
             </h1>
             <p class="text-sm text-[#64748B] mt-0.5">
-              Wybierz inny dział, najeżdżając na zakładkę „Działy” w panelu po lewej.
+              Rozwiń zakładkę „Działy” w panelu po lewej, aby przełączyć dział.
             </p>
           </div>
           <button type="button" id="dh-open-auth-btn" class="btn-action-outline px-3.5 py-2 rounded-xl text-xs shrink-0">

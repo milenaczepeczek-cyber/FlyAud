@@ -46,7 +46,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
   <!-- Custom Styles -->
-  <link rel="stylesheet" href="css/styles.css?v=20261209-12" />
+  <link rel="stylesheet" href="css/styles.css?v=20261209-13" />
 </head>
 <body class="bg-white text-fly-ink min-h-screen flex antialiased selection:bg-[#E0F2FE] selection:text-fly-ink">
 
@@ -121,16 +121,16 @@
             </button>
           </li>
           <li id="sidebar-group-zones" class="sidebar-hover-group">
-            <button type="button" id="sidebar-zones-trigger" data-sidebar-group="zones" class="nav-item w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px]">
+            <button type="button" id="sidebar-zones-trigger" data-sidebar-group="zones" aria-expanded="false" title="Rozwiń lub zwiń listę obszarów" class="nav-item w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px]">
               <span class="flex items-center gap-2.5">
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                 </svg>
-                <span>Strefy</span>
+                <span>Obszary</span>
               </span>
               <span class="flex items-center gap-1.5">
                 <span id="nav-zones-count" class="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded-full bg-white text-[#475569] border border-[#E2E8F0]">9</span>
-                <svg class="sidebar-chevron w-3.5 h-3.5 text-[#94A3B8]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <svg class="sidebar-chevron w-4 h-4 text-[#64748B]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
                 </svg>
               </span>
@@ -140,7 +140,7 @@
             </ul>
           </li>
           <li id="sidebar-group-depts" class="sidebar-hover-group">
-            <button type="button" id="sidebar-depts-trigger" data-sidebar-group="depts" class="nav-item w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px]">
+            <button type="button" id="sidebar-depts-trigger" data-sidebar-group="depts" aria-expanded="false" title="Rozwiń lub zwiń listę działów" class="nav-item w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px]">
               <span class="flex items-center gap-2.5">
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -149,7 +149,7 @@
               </span>
               <span class="flex items-center gap-1.5">
                 <span id="nav-depts-count" class="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded-full bg-white text-[#475569] border border-[#E2E8F0]">7</span>
-                <svg class="sidebar-chevron w-3.5 h-3.5 text-[#94A3B8]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <svg class="sidebar-chevron w-4 h-4 text-[#64748B]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
                 </svg>
               </span>
@@ -481,12 +481,12 @@
   <div id="toast-container" class="no-print fixed bottom-20 lg:bottom-6 right-6 z-[70] flex flex-col gap-2.5 pointer-events-none"></div>
 
   <!-- Scripts -->
-  <script src="js/data.js?v=20261209-12"></script>
-  <script src="js/pdf.js?v=20261209-12"></script>
-  <script src="js/field-tools.js?v=20261209-12"></script>
-  <script src="js/enterprise-views.js?v=20261209-12"></script>
-  <script src="js/hub-views.js?v=20261209-12"></script>
-  <script src="js/auth.js?v=20261209-12"></script>
-  <script src="js/app.js?v=20261209-12"></script>
+  <script src="js/data.js?v=20261209-13"></script>
+  <script src="js/pdf.js?v=20261209-13"></script>
+  <script src="js/field-tools.js?v=20261209-13"></script>
+  <script src="js/enterprise-views.js?v=20261209-13"></script>
+  <script src="js/hub-views.js?v=20261209-13"></script>
+  <script src="js/auth.js?v=20261209-13"></script>
+  <script src="js/app.js?v=20261209-13"></script>
 </body>
 </html>

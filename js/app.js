@@ -6093,7 +6093,10 @@
       const groupBtn = e.target.closest('[data-sidebar-group]');
       if (groupBtn) {
         const groupLi = groupBtn.closest('.sidebar-hover-group');
-        if (groupLi) groupLi.classList.toggle('is-open');
+        if (groupLi) {
+          const isOpen = groupLi.classList.toggle('is-open');
+          groupBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        }
         return;
       }
 
