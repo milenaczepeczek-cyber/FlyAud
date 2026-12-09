@@ -1192,6 +1192,8 @@
       createSimulatedEvidencePhoto,
       compressImageFile,
       navigate,
+      openAuditStudio,
+      computeZoneStats,
       formatShortDateTime,
       toggleBoardroomMode,
       openVoiceModal: () => openVoiceTaskCreator(),

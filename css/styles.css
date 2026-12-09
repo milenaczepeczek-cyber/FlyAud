@@ -160,6 +160,32 @@ h4 {
   font-weight: 600;
 }
 
+/* Interactive GDN Architectural Map Zones */
+.map-zone-group {
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+
+.map-zone-group .map-zone-bg {
+  transition: stroke 0.18s ease, stroke-width 0.18s ease, filter 0.18s ease;
+}
+
+.map-zone-group:hover .map-zone-bg {
+  stroke: #2563EB;
+  stroke-width: 2.5;
+  filter: drop-shadow(0 4px 10px rgba(37, 99, 235, 0.16));
+}
+
+.map-zone-group.is-selected .map-zone-bg {
+  stroke: #2563EB;
+  stroke-width: 3.5;
+  filter: drop-shadow(0 8px 16px rgba(37, 99, 235, 0.24));
+}
+
+.map-zone-group.is-dimmed {
+  opacity: 0.3;
+}
+
 /* Flat Baby Blue Logo Badge (White Airplane on Solid #60A5FA) */
 .logo-baby-blue {
   background-color: #60A5FA;
