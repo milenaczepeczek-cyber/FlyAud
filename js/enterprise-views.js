@@ -918,8 +918,9 @@
                   <input id="mi-title" type="text" required placeholder="Co wymaga poprawy? (np. Brak piktogramu, zator kuwet, uszkodzona linia 5S)" class="w-full px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs" />
                   <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <input id="mi-location" type="text" value="${escapeHtml(selectedZone.shortName)}" placeholder="Dokładne miejsce" class="px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs" />
-                    <select id="mi-dept" class="px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs font-semibold">
-                      ${deptPalette.map((d) => `<option value="${d.id}">${escapeHtml(d.shortName)}</option>`).join('')}
+                    <select id="mi-dept" required class="px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs font-semibold">
+                      <option value="">— Wybierz dział z pełnej listy —</option>
+                      ${deptPalette.map((d) => `<option value="${d.id}">${escapeHtml(d.name)}</option>`).join('')}
                     </select>
                     <select id="mi-prio" class="px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs font-semibold">
                       <option value="critical">Krytyczny (−16%)</option>
@@ -1033,7 +1034,8 @@
       });
 
       document.getElementById('map-start-zone-audit')?.addEventListener('click', () => {
-        if (openAuditStudio) openAuditStudio({ zoneId: selectedMapZoneId });
+        if (ctx.openAuditWizard) ctx.openAuditWizard({ zoneId: selectedMapZoneId });
+        else if (openAuditStudio) openAuditStudio({ zoneId: selectedMapZoneId });
       });
 
       document.getElementById('map-open-zone-hub')?.addEventListener('click', () => {
@@ -1049,11 +1051,11 @@
         e.preventDefault();
         const title = (document.getElementById('mi-title')?.value || '').trim();
         const location = (document.getElementById('mi-location')?.value || '').trim() || selectedZone.shortName;
-        const deptId = document.getElementById('mi-dept')?.value || 'ops';
+        const deptId = document.getElementById('mi-dept')?.value || '';
         const priority = document.getElementById('mi-prio')?.value || 'high';
         const remediation = (document.getElementById('mi-remediation')?.value || '').trim() || `Usunąć niezgodność w strefie ${selectedZone.shortName}.`;
-        if (!title) {
-          showToast('Wpisz opis niezgodności.', 'error');
+        if (!title || !deptId) {
+          showToast(!deptId ? 'Wybierz dział odpowiedzialny z pełnej listy.' : 'Wpisz opis niezgodności.', 'error');
           return;
         }
         const chosenDept = deptPalette.find((d) => d.id === deptId);

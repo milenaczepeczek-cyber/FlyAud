@@ -456,10 +456,13 @@
 
     container.querySelectorAll('[data-hub-start-audit]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        ctx.openAuditStudio({
-          zoneId: btn.getAttribute('data-zone-id'),
-          deptId: btn.getAttribute('data-dept-id')
-        });
+        const zId = btn.getAttribute('data-zone-id') || '';
+        const dId = btn.getAttribute('data-dept-id') || '';
+        if (ctx.openAuditWizard) {
+          ctx.openAuditWizard({ zoneId: zId, deptId: dId });
+        } else {
+          ctx.openAuditStudio({ zoneId: zId, deptId: dId });
+        }
       });
     });
 
@@ -773,9 +776,10 @@
                         <input id="dh-kz-title" type="text" required placeholder="np. Czytelniejsze oznaczenie wózków w strefie..." class="w-full px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs focus:outline-none focus:border-[#60A5FA]" />
                       </div>
                       <div>
-                        <label class="block text-[11px] font-semibold text-[#0F172A] mb-1">Strefa GDN</label>
-                        <select id="dh-kz-zone" class="w-full px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs font-medium">
-                          ${ctx.zones.map((z) => `<option value="${z.id}">${escapeHtml(z.shortName)}</option>`).join('')}
+                        <label class="block text-[11px] font-semibold text-[#0F172A] mb-1">Strefa GDN *</label>
+                        <select id="dh-kz-zone" required class="w-full px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs font-medium">
+                          <option value="">— Wybierz strefę z pełnej listy —</option>
+                          ${ctx.zones.map((z) => `<option value="${z.id}">${escapeHtml(z.name)}</option>`).join('')}
                         </select>
                       </div>
                     </div>
@@ -873,15 +877,22 @@
     });
 
     document.getElementById('dh-start-dept-audit')?.addEventListener('click', () => {
-      const targetZoneId = deptHubFilter.zoneId !== 'all' ? deptHubFilter.zoneId : ctx.zones[0]?.id;
-      const tpl = resolveTemplateForZoneAndDept(targetZoneId, dept.id, ctx.templates);
-      ctx.openAuditStudio({ zoneId: targetZoneId, templateId: tpl ? tpl.id : dept.defaultTemplateId, deptId: dept.id });
+      const targetZoneId = deptHubFilter.zoneId !== 'all' ? deptHubFilter.zoneId : '';
+      if (ctx.openAuditWizard) {
+        ctx.openAuditWizard({ deptId: dept.id, zoneId: targetZoneId });
+      } else {
+        ctx.openAuditStudio({ zoneId: targetZoneId, deptId: dept.id });
+      }
     });
 
     container.querySelectorAll('[data-dh-launch-tpl]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const tplId = btn.getAttribute('data-dh-launch-tpl');
-        ctx.openAuditStudio({ templateId: tplId, deptId: dept.id });
+        if (ctx.openAuditWizard) {
+          ctx.openAuditWizard({ deptId: dept.id, templateId: tplId });
+        } else {
+          ctx.openAuditStudio({ templateId: tplId, deptId: dept.id });
+        }
       });
     });
 
@@ -893,9 +904,12 @@
     document.getElementById('dh-kaizen-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const title = document.getElementById('dh-kz-title')?.value.trim();
-      const zoneId = document.getElementById('dh-kz-zone')?.value || 'kissfly';
+      const zoneId = document.getElementById('dh-kz-zone')?.value || '';
       const description = document.getElementById('dh-kz-desc')?.value.trim() || '';
-      if (!title) return;
+      if (!title || !zoneId) {
+        ctx.showToast('Wybierz strefę GDN z listy i podaj tytuł usprawnienia.', 'error');
+        return;
+      }
       const author = curUser ? `${curUser.fullName} (${curUser.department})` : `Pracownik (${dept.shortName})`;
       if (!Array.isArray(ctx.state.kaizenIdeas)) ctx.state.kaizenIdeas = [];
       ctx.state.kaizenIdeas.unshift({
@@ -953,10 +967,13 @@
 
     container.querySelectorAll('[data-hub-start-audit]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        ctx.openAuditStudio({
-          zoneId: btn.getAttribute('data-zone-id'),
-          deptId: btn.getAttribute('data-dept-id')
-        });
+        const zId = btn.getAttribute('data-zone-id') || '';
+        const dId = btn.getAttribute('data-dept-id') || '';
+        if (ctx.openAuditWizard) {
+          ctx.openAuditWizard({ zoneId: zId, deptId: dId });
+        } else {
+          ctx.openAuditStudio({ zoneId: zId, deptId: dId });
+        }
       });
     });
 

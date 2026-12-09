@@ -64,39 +64,39 @@
     const text = String(rawText || '').trim();
     const low = text.toLowerCase();
 
-    let zone = (zones && zones[0]) || { id: 'kissfly', shortName: 'Strefa Kiss & Fly', defaultManager: 'Ł. Kamiński' };
+    let zone = null;
     let location = 'Terminal T2 GDN';
     let category = 'OPS';
 
     if (/kiss|forecourt|podjazd|zatoczk/i.test(low)) {
-      zone = zones.find((z) => z.id === 'kissfly') || zone;
+      zone = zones.find((z) => z.id === 'kissfly') || null;
       location = 'Strefa Kiss & Fly • Podjazd T2';
       category = 'S2 — Seiton';
     } else if (/pkm|kolej|pociąg|train|bus|taxi|kładk/i.test(low)) {
-      zone = zones.find((z) => z.id === 'pkm') || zone;
+      zone = zones.find((z) => z.id === 'pkm') || null;
       location = 'Stacja PKM & Komunikacja • Kładka T2';
       category = 'OPS';
     } else if (/check-?in|odlot|depart|landside|prm|wind|toalet/i.test(low)) {
-      zone = zones.find((z) => z.id === 'departures') || zone;
+      zone = zones.find((z) => z.id === 'departures') || null;
       location = 'Hala Odlotów & Check-in 1–28';
       category = /ewaku/i.test(low) ? 'BHP' : 'OPS';
     } else if (/security|kontrol.*bezp|fast track|rtg|kuwet/i.test(low)) {
-      zone = zones.find((z) => z.id === 'security') || zone;
+      zone = zones.find((z) => z.id === 'security') || null;
       const lineMatch = text.match(/(?:linia|stanowisko)\s*([0-9a-zA-Z]+)/i);
       location = lineMatch ? `Kontrola Bezpieczeństwa • Linia ${lineMatch[1]}` : 'Kontrola Bezpieczeństwa • Linia 2';
       category = 'AVSEC';
     } else if (/non-?schengen|granicz|paszport|border|bus gate|g2[5-9]|g3[0-2]/i.test(low)) {
-      zone = zones.find((z) => z.id === 'nonschengen') || zone;
+      zone = zones.find((z) => z.id === 'nonschengen') || null;
       const gateMatch = text.match(/(?:gate|bramk[ai]?)\s*(g?[0-9]{1,2})/i);
       location = gateMatch ? `Non-Schengen • ${gateMatch[1].toUpperCase()}` : 'Kontrola Graniczna • G27 / Bus Gates';
       category = 'AVSEC';
     } else if (/schengen|gate|bramk|boarding|rękaw|g1[1-9]|g2[0-4]/i.test(low)) {
-      zone = zones.find((z) => z.id === 'schengen') || zone;
+      zone = zones.find((z) => z.id === 'schengen') || null;
       const gateMatch = text.match(/(?:gate|bramk[ai]?)\s*(g?[0-9]{1,2})/i);
       location = gateMatch ? `Bramki Schengen • ${gateMatch[1].toUpperCase()}` : 'Bramki Schengen • G15';
       category = 'S2 — Seiton';
     } else if (/przylot|arrival|bhs|bagaż|sortown|karuzel|taśmociąg|lost/i.test(low)) {
-      zone = zones.find((z) => z.id === 'arrivals_bhs') || zone;
+      zone = zones.find((z) => z.id === 'arrivals_bhs') || null;
       location = 'Hala Przylotów & Sortownia BHS • Sektor B';
       category = /ewaku|wyjści|bhp/i.test(low) ? 'BHP' : 'S3 — Seiso';
     }
@@ -116,9 +116,9 @@
 
     return {
       description: text || 'Brak opisu głosowego',
-      zoneId: zone.id,
+      zoneId: zone ? zone.id : '',
       location,
-      owner: zone.defaultManager || 'Kierownik Obszaru GDN',
+      owner: (zone && zone.defaultManager) || 'Kierownik Obszaru GDN',
       priority,
       dueDate,
       category
@@ -201,8 +201,9 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-[#E2E8F0]">
             <div>
               <label class="block text-[11px] font-semibold uppercase text-[#64748B] mb-1">Rozpoznana strefa GDN</label>
-              <select id="vm-zone" class="w-full px-3 py-2 rounded-xl bg-white border border-[#E2E8F0] text-xs font-semibold text-[#0F172A]">
-                ${zones.map((z) => `<option value="${z.id}" ${z.id === defaultZoneId ? 'selected' : ''}>${escapeHtml(z.name)}</option>`).join('')}
+              <select id="vm-zone" required class="w-full px-3 py-2 rounded-xl bg-white border border-[#E2E8F0] text-xs font-semibold text-[#0F172A]">
+                <option value="">— Wybierz strefę z pełnej listy —</option>
+                ${zones.map((z) => `<option value="${z.id}" ${defaultZoneId && z.id === defaultZoneId ? 'selected' : ''}>${escapeHtml(z.name)}</option>`).join('')}
               </select>
             </div>
             <div>
@@ -258,7 +259,7 @@
     function applyParsed(text) {
       const parsed = parseVoiceTranscript(text, zones);
       parsedCategory = parsed.category;
-      if (zoneEl) zoneEl.value = parsed.zoneId;
+      if (zoneEl && parsed.zoneId) zoneEl.value = parsed.zoneId;
       if (locEl) locEl.value = parsed.location;
       if (ownerEl) ownerEl.value = parsed.owner;
       if (prioEl) prioEl.value = parsed.priority;
@@ -360,13 +361,20 @@
 
     document.getElementById('vm-submit')?.addEventListener('click', () => {
       const desc = (descEl?.value || transcriptEl?.value || '').trim();
+      const chosenZoneId = zoneEl?.value || '';
+      if (!chosenZoneId) {
+        const st = document.getElementById('vm-status-text');
+        if (st) st.textContent = 'Wybierz strefę GDN z pełnej listy przed zapisaniem zadania.';
+        zoneEl?.focus();
+        return;
+      }
       if (!desc) {
         transcriptEl?.focus();
         return;
       }
       const payload = {
         description: desc,
-        zoneId: zoneEl?.value || defaultZoneId || zones[0].id,
+        zoneId: chosenZoneId,
         location: (locEl?.value || '').trim() || 'Terminal T2 GDN',
         owner: (ownerEl?.value || '').trim() || 'Kierownik Obszaru GDN',
         priority: prioEl?.value || 'high',

@@ -1016,147 +1016,308 @@
     return (AUDIT_TYPES || []).find((t) => t.id === typeId) || { id: 'ops', label: 'Operacje Terminalowe', badge: 'Operacyjny', colorCls: 'status-info' };
   }
 
-  function openNewAuditPickerModal() {
+  function getAllDepartmentOptions() {
+    const base = DEPARTMENTS_PALETTE.map((d) => ({
+      id: d.id,
+      name: d.name,
+      shortName: d.shortName,
+      color: d.color,
+      defaultTemplateId: d.defaultTemplateId,
+      isCustom: false
+    }));
+    const knownNames = new Set(base.map((d) => d.name.toLowerCase()));
+    const customNames = [];
+    const addIfCustom = (raw) => {
+      const clean = String(raw || '').trim();
+      if (!clean) return;
+      const lower = clean.toLowerCase();
+      if (knownNames.has(lower)) return;
+      if (!customNames.some((c) => c.toLowerCase() === lower)) {
+        customNames.push(clean);
+      }
+    };
+    const authUsers = window.FlyAuAuth && typeof window.FlyAuAuth.getUsers === 'function' ? window.FlyAuAuth.getUsers() : [];
+    authUsers.forEach((u) => addIfCustom(u.department));
+    (state.audits || []).forEach((a) => addIfCustom(a.auditorDepartment));
+    customNames.forEach((name) => {
+      base.push({
+        id: `custom:${name}`,
+        name: `${name} (Własny)`,
+        rawName: name,
+        shortName: name,
+        color: '#60A5FA',
+        defaultTemplateId: '',
+        isCustom: true
+      });
+    });
+    return base;
+  }
+
+  function resolveDeptOption(rawDeptVal) {
+    const val = String(rawDeptVal || '').trim();
+    if (!val) return { deptId: '', deptLabel: '' };
+    if (val.startsWith('custom:')) {
+      const label = val.slice('custom:'.length);
+      return {
+        deptId: inferDeptIdFromAuditOrCapa({ auditorDepartment: label }),
+        deptLabel: label
+      };
+    }
+    const found = DEPARTMENTS_PALETTE.find((d) => d.id === val);
+    if (found) return { deptId: found.id, deptLabel: found.name };
+    return { deptId: inferDeptIdFromAuditOrCapa({ auditorDepartment: val }), deptLabel: val };
+  }
+
+  function openNewAuditPickerModal(prefill = {}) {
     const root = document.getElementById('field-modal-root');
     if (!root) {
-      openAuditStudio();
+      openAuditStudio(prefill);
       return;
     }
-    let pickerType = 'all';
-    let pickerZone = 'all';
-    let pickerQuery = '';
 
-    function renderPicker() {
-      const q = pickerQuery.trim().toLowerCase();
-      const filteredTpls = TEMPLATES.filter((t) => {
-        if (pickerType !== 'all' && (t.auditType || (t.is5S ? 'lean5s' : 'ops')) !== pickerType) return false;
-        if (pickerZone !== 'all' && t.zoneId !== pickerZone) return false;
-        if (q && !`${t.name} ${t.code} ${t.shortDesc}`.toLowerCase().includes(q)) return false;
-        return true;
-      });
+    const allDepts = getAllDepartmentOptions();
+    const hasPrefillZone = Boolean(prefill && prefill.zoneId && ZONES.some((z) => z.id === prefill.zoneId));
+    const hasPrefillDept = Boolean(prefill && prefill.deptId && allDepts.some((d) => d.id === prefill.deptId));
+    const hasPrefillTpl = Boolean(prefill && prefill.templateId && TEMPLATES.some((t) => t.id === prefill.templateId));
 
-      root.innerHTML = `
-        <div class="chrome-modal w-full max-w-4xl overflow-hidden animate-view flex flex-col max-h-[92vh]">
-          <div class="aero-glass-bar px-6 py-4 flex items-center justify-between gap-3">
-            <div>
-              <span class="text-[10px] font-mono font-semibold uppercase tracking-widest text-[#3B82F6]">BIBLIOTEKA TYPÓW AUDYTÓW • GDN</span>
-              <h3 class="text-base sm:text-lg font-bold text-[#0F172A]">Wybierz typ kontroli i szablon startowy</h3>
-            </div>
-            <button type="button" id="nap-close" class="btn-action-outline px-2.5 py-1 rounded-lg text-xs">✕</button>
+    let selectedZoneId = hasPrefillZone ? prefill.zoneId : '';
+    let selectedDeptVal = hasPrefillDept ? prefill.deptId : '';
+    let selectedTemplateId = hasPrefillTpl ? prefill.templateId : '';
+    let userPickedTemplate = hasPrefillTpl;
+
+    const curUser = window.FlyAuAuth && typeof window.FlyAuAuth.getCurrentUser === 'function' ? window.FlyAuAuth.getCurrentUser() : null;
+    let auditorVal = curUser ? `${curUser.fullName} (${curUser.role})` : '';
+    const now = new Date();
+    let dateVal = toISODateLocal(now);
+    let timeVal = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    let locationVal = '';
+
+    const zonePlaceholder = !hasPrefillZone && !hasPrefillDept ? '— Wybierz z listy —' : '— Wybierz strefę z pełnej listy —';
+    const deptPlaceholder = !hasPrefillZone && !hasPrefillDept ? '— Wybierz z listy —' : '— Wybierz dział z pełnej listy —';
+
+    root.innerHTML = `
+      <div class="chrome-modal w-full max-w-2xl overflow-hidden animate-view flex flex-col max-h-[92vh]">
+        <div class="aero-glass-bar px-6 py-4 flex items-center justify-between gap-3">
+          <div>
+            <span class="text-[10px] font-mono font-semibold uppercase tracking-widest text-[#3B82F6]">KREATOR ROZPOCZĘCIA AUDYTU • GDN</span>
+            <h3 class="text-base sm:text-lg font-bold text-[#0F172A]">Konfiguracja nowej kontroli terenowej</h3>
           </div>
-
-          <div class="p-6 overflow-y-auto space-y-4">
-            <!-- Type & Zone Filters -->
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div class="aero-tab-track">
-                <button type="button" data-nap-type="all" class="aero-tab px-2.5 py-1 text-xs ${pickerType === 'all' ? 'active' : ''}">Wszystkie (${TEMPLATES.length})</button>
-                ${(AUDIT_TYPES || [])
-                  .map(
-                    (at) => `<button type="button" data-nap-type="${at.id}" class="aero-tab px-2.5 py-1 text-xs ${pickerType === at.id ? 'active' : ''}">${escapeHtml(at.badge)}</button>`
-                  )
-                  .join('')}
-              </div>
-
-              <div class="flex items-center gap-2">
-                <select id="nap-zone" class="px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-xs font-semibold">
-                  <option value="all">Wszystkie obszary GDN</option>
-                  ${ZONES.map((z) => `<option value="${z.id}" ${pickerZone === z.id ? 'selected' : ''}>${escapeHtml(z.shortName)}</option>`).join('')}
-                </select>
-                <input id="nap-search" type="search" value="${escapeHtml(pickerQuery)}" placeholder="Szukaj szablonu..." class="px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-xs w-44 focus:outline-none focus:border-[#60A5FA]" />
-              </div>
-            </div>
-
-            <!-- Templates Grid -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              ${
-                filteredTpls.length === 0
-                  ? `<div class="sm:col-span-2 lg:col-span-3 p-8 text-center aero-tile-subtle text-sm text-[#64748B]">Brak szablonów pasujących do wybranych filtrów.</div>`
-                  : filteredTpls
-                      .map((tpl) => {
-                        const z = getZone(tpl.zoneId);
-                        const tm = getAuditTypeMeta(tpl.auditType || (tpl.is5S ? 'lean5s' : 'ops'));
-                        return `
-                          <div class="exec-card exec-card-hoverable p-4 flex flex-col justify-between gap-3">
-                            <div>
-                              <div class="flex items-center justify-between gap-2 mb-2">
-                                <span class="${tm.colorCls} text-[10px] font-semibold px-2 py-0.5 rounded-full">${escapeHtml(tm.badge)}</span>
-                                <span class="font-mono text-[10px] text-[#64748B]">${escapeHtml(tpl.code)}</span>
-                              </div>
-                              <h4 class="text-sm font-bold text-[#0F172A] leading-snug">${escapeHtml(tpl.name)}</h4>
-                              <p class="text-[11px] text-[#64748B] mt-1">${escapeHtml(tpl.shortDesc)}</p>
-                            </div>
-                            <div class="pt-2.5 border-t border-[#E2E8F0] flex items-center justify-between gap-2">
-                              <span class="font-mono text-[10px] text-[#64748B]">${escapeHtml(z.shortName)} • ${tpl.items.length} pkt</span>
-                              <button type="button" data-nap-launch="${tpl.id}" class="btn-primary-flat px-3 py-1.5 rounded-lg text-xs">✈ Start</button>
-                            </div>
-                          </div>
-                        `;
-                      })
-                      .join('')
-              }
-            </div>
-
-            <div class="pt-3 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
-              <button type="button" id="nap-create-custom" class="btn-action-outline px-4 py-2 rounded-xl text-xs">
-                + Utwórz własny szablon w Edytorze
-              </button>
-              <button type="button" id="nap-cancel" class="btn-action-outline px-4 py-2 rounded-xl text-xs">Zamknij</button>
-            </div>
-          </div>
+          <button type="button" id="nap-close" class="btn-action-outline px-2.5 py-1 rounded-lg text-xs">✕</button>
         </div>
-      `;
 
-      const close = () => {
-        root.classList.add('hidden');
-        root.classList.remove('flex');
-        root.innerHTML = '';
-      };
+        <form id="nap-wizard-form" class="p-6 overflow-y-auto space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="nap-zone" class="block text-xs font-semibold text-[#0F172A] mb-1.5">
+                Strefa / Obszar GDN (${ZONES.length}) <span class="text-[#DC2626]">*</span>
+              </label>
+              <select id="nap-zone" required class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E2E8F0] text-sm font-semibold text-[#0F172A] focus:outline-none focus:border-[#60A5FA]">
+                <option value="">${zonePlaceholder}</option>
+                ${ZONES.map((z) => `<option value="${z.id}" ${z.id === selectedZoneId ? 'selected' : ''}>${escapeHtml(z.name)}</option>`).join('')}
+              </select>
+            </div>
 
-      document.getElementById('nap-close')?.addEventListener('click', close);
-      document.getElementById('nap-cancel')?.addEventListener('click', close);
-      document.getElementById('nap-create-custom')?.addEventListener('click', () => {
-        close();
-        createNewTemplate(ZONES[0].id, false);
-        navigate('builder');
-      });
+            <div>
+              <label for="nap-dept" class="block text-xs font-semibold text-[#0F172A] mb-1.5">
+                Dział / Rodzaj audytu (${allDepts.length}) <span class="text-[#DC2626]">*</span>
+              </label>
+              <select id="nap-dept" required class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E2E8F0] text-sm font-semibold text-[#0F172A] focus:outline-none focus:border-[#60A5FA]">
+                <option value="">${deptPlaceholder}</option>
+                ${allDepts.map((d) => `<option value="${escapeHtml(d.id)}" ${d.id === selectedDeptVal ? 'selected' : ''}>${escapeHtml(d.name)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
 
-      root.querySelectorAll('[data-nap-type]').forEach((b) => {
-        b.addEventListener('click', () => {
-          pickerType = b.getAttribute('data-nap-type');
-          renderPicker();
-        });
-      });
+          <div>
+            <label for="nap-template" class="block text-xs font-semibold text-[#0F172A] mb-1.5">
+              Szablon checklisty (${TEMPLATES.length}) <span class="text-[#DC2626]">*</span>
+            </label>
+            <select id="nap-template" required class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E2E8F0] text-sm font-semibold text-[#0F172A] focus:outline-none focus:border-[#60A5FA]">
+              <option value="">— Wybierz szablon checklisty z pełnej listy —</option>
+              ${TEMPLATES.map((t) => `<option value="${t.id}" ${t.id === selectedTemplateId ? 'selected' : ''}>${escapeHtml(t.name)} (${t.items.length} pkt)</option>`).join('')}
+            </select>
+          </div>
 
-      document.getElementById('nap-zone')?.addEventListener('change', (e) => {
-        pickerZone = e.target.value;
-        renderPicker();
-      });
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="nap-auditor" class="block text-xs font-semibold text-[#0F172A] mb-1.5">
+                Imię i nazwisko audytora <span class="text-[#DC2626]">*</span>
+              </label>
+              <input id="nap-auditor" type="text" list="auditors-datalist" required value="${escapeHtml(auditorVal)}" placeholder="Wpisz lub wybierz z listy" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E2E8F0] text-sm font-medium text-[#0F172A] focus:outline-none focus:border-[#60A5FA]" />
+            </div>
 
-      document.getElementById('nap-search')?.addEventListener('input', (e) => {
-        pickerQuery = e.target.value;
-        const pos = e.target.selectionStart;
-        renderPicker();
-        const inp = document.getElementById('nap-search');
-        if (inp) {
-          inp.focus();
-          try {
-            inp.setSelectionRange(pos, pos);
-          } catch (err) {}
+            <div>
+              <label for="nap-location" class="block text-xs font-semibold text-[#0F172A] mb-1.5">
+                Dokładne miejsce / Stanowisko
+              </label>
+              <input id="nap-location" type="text" value="${escapeHtml(locationVal)}" placeholder="np. Gate G14, Linia 2, Check-in 12 (opcjonalnie)" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E2E8F0] text-sm text-[#0F172A] focus:outline-none focus:border-[#60A5FA]" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="nap-date" class="block text-xs font-semibold text-[#0F172A] mb-1.5">
+                Data audytu <span class="text-[#DC2626]">*</span>
+              </label>
+              <input id="nap-date" type="date" required value="${escapeHtml(dateVal)}" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E2E8F0] text-sm font-mono text-[#0F172A] focus:outline-none focus:border-[#60A5FA]" />
+            </div>
+
+            <div>
+              <label for="nap-time" class="block text-xs font-semibold text-[#0F172A] mb-1.5">
+                Godzina rozpoczęcia <span class="text-[#DC2626]">*</span>
+              </label>
+              <input id="nap-time" type="time" required value="${escapeHtml(timeVal)}" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E2E8F0] text-sm font-mono text-[#0F172A] focus:outline-none focus:border-[#60A5FA]" />
+            </div>
+          </div>
+
+          <div id="nap-validation-hint" class="px-3.5 py-2.5 rounded-xl text-xs border"></div>
+
+          <div class="pt-3 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="nap-create-zone" class="btn-action-outline px-3 py-2 rounded-xl text-xs">+ Nowa strefa</button>
+              <button type="button" id="nap-create-custom" class="btn-action-outline px-3 py-2 rounded-xl text-xs">+ Nowy szablon</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" id="nap-cancel" class="btn-action-outline px-4 py-2 rounded-xl text-xs">Anuluj</button>
+              <button type="submit" id="nap-launch-btn" disabled class="btn-primary-flat px-5 py-2.5 rounded-xl text-xs font-bold opacity-50 cursor-not-allowed">
+                ✈ Przejdź do checklisty
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    `;
+
+    const zoneEl = document.getElementById('nap-zone');
+    const deptEl = document.getElementById('nap-dept');
+    const tplEl = document.getElementById('nap-template');
+    const auditorEl = document.getElementById('nap-auditor');
+    const locEl = document.getElementById('nap-location');
+    const dateEl = document.getElementById('nap-date');
+    const timeEl = document.getElementById('nap-time');
+    const hintEl = document.getElementById('nap-validation-hint');
+    const launchBtn = document.getElementById('nap-launch-btn');
+
+    const close = () => {
+      root.classList.add('hidden');
+      root.classList.remove('flex');
+      root.innerHTML = '';
+    };
+
+    function maybeAutoSuggestTemplate() {
+      if (userPickedTemplate) return;
+      if (zoneEl.value && deptEl.value) {
+        const resolved = resolveDeptOption(deptEl.value);
+        const recTpl = resolveTemplateForZoneAndDept(zoneEl.value, resolved.deptId, TEMPLATES);
+        if (recTpl && TEMPLATES.some((t) => t.id === recTpl.id)) {
+          tplEl.value = recTpl.id;
         }
-      });
-
-      root.querySelectorAll('[data-nap-launch]').forEach((b) => {
-        b.addEventListener('click', () => {
-          const id = b.getAttribute('data-nap-launch');
-          close();
-          openAuditStudio({ templateId: id });
-        });
-      });
+      }
     }
+
+    function updateLaunchState() {
+      selectedZoneId = zoneEl.value;
+      selectedDeptVal = deptEl.value;
+      selectedTemplateId = tplEl.value;
+      auditorVal = auditorEl.value;
+      dateVal = dateEl.value;
+      timeVal = timeEl.value;
+      locationVal = locEl.value;
+
+      if (selectedZoneId) {
+        const z = getZone(selectedZoneId);
+        if (z && !locEl.value) locEl.placeholder = `np. ${z.shortName} (domyślnie)`;
+      }
+
+      const missing = [];
+      if (!selectedZoneId) missing.push('Strefa');
+      if (!selectedDeptVal) missing.push('Dział / Rodzaj audytu');
+      if (!selectedTemplateId) missing.push('Szablon checklisty');
+      if (!auditorVal.trim()) missing.push('Imię i nazwisko audytora');
+      if (!dateVal) missing.push('Data');
+      if (!timeVal) missing.push('Godzina');
+
+      const valid = missing.length === 0;
+      if (launchBtn) {
+        launchBtn.disabled = !valid;
+        launchBtn.classList.toggle('opacity-50', !valid);
+        launchBtn.classList.toggle('cursor-not-allowed', !valid);
+      }
+
+      if (hintEl) {
+        if (valid) {
+          const z = getZone(selectedZoneId);
+          const resolved = resolveDeptOption(selectedDeptVal);
+          const tpl = getTemplate(selectedTemplateId);
+          hintEl.className = 'px-3.5 py-2.5 rounded-xl text-xs border bg-[#ECFDF5] border-[#A7F3D0] text-[#047857] font-medium';
+          hintEl.textContent = `✓ Gotowe do startu: ${z.shortName} • ${resolved.deptLabel} • ${tpl.name}`;
+        } else {
+          hintEl.className = 'px-3.5 py-2.5 rounded-xl text-xs border bg-[#F8FAFC] border-[#E2E8F0] text-[#475569]';
+          hintEl.textContent = `Wybierz i uzupełnij przed startem: ${missing.join(', ')}.`;
+        }
+      }
+    }
+
+    document.getElementById('nap-close')?.addEventListener('click', close);
+    document.getElementById('nap-cancel')?.addEventListener('click', close);
+
+    document.getElementById('nap-create-zone')?.addEventListener('click', () => {
+      close();
+      builderState.zoneForm = { mode: 'new', data: emptyZone() };
+      navigate('builder');
+    });
+
+    document.getElementById('nap-create-custom')?.addEventListener('click', () => {
+      const targetZone = zoneEl?.value || (ZONES[0] ? ZONES[0].id : '');
+      close();
+      createNewTemplate(targetZone, false);
+      navigate('builder');
+    });
+
+    zoneEl?.addEventListener('change', () => {
+      maybeAutoSuggestTemplate();
+      updateLaunchState();
+    });
+
+    deptEl?.addEventListener('change', () => {
+      maybeAutoSuggestTemplate();
+      updateLaunchState();
+    });
+
+    tplEl?.addEventListener('change', () => {
+      userPickedTemplate = Boolean(tplEl.value);
+      updateLaunchState();
+    });
+
+    [auditorEl, locEl, dateEl, timeEl].forEach((el) => {
+      el?.addEventListener('input', updateLaunchState);
+      el?.addEventListener('change', updateLaunchState);
+    });
+
+    document.getElementById('nap-wizard-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      updateLaunchState();
+      if (launchBtn?.disabled) return;
+      const resolved = resolveDeptOption(deptEl.value);
+      const zoneObj = getZone(zoneEl.value);
+      const loc = locEl.value.trim() || zoneObj.shortName;
+      const payload = {
+        zoneId: zoneEl.value,
+        deptId: resolved.deptId,
+        auditorDepartment: resolved.deptLabel,
+        templateId: tplEl.value,
+        auditor: auditorEl.value.trim(),
+        auditDate: dateEl.value,
+        auditTime: timeEl.value,
+        location: loc
+      };
+      close();
+      openAuditStudio(payload);
+    });
 
     root.classList.remove('hidden');
     root.classList.add('flex');
-    renderPicker();
+    updateLaunchState();
   }
 
   function buildEnterpriseContext() {
@@ -1169,6 +1330,7 @@
       compressImageFile,
       navigate,
       openAuditStudio,
+      openAuditWizard: openNewAuditPickerModal,
       computeZoneStats,
       computeZoneDeptAnalytics,
       renderSidebar,
@@ -1189,6 +1351,7 @@
       showToast,
       navigate,
       openAuditStudio,
+      openAuditWizard: openNewAuditPickerModal,
       openAuthModal,
       openAuditorProfile,
       computeZoneStats,
@@ -1227,7 +1390,7 @@
     const curUser = window.FlyAuAuth ? window.FlyAuAuth.getCurrentUser() : null;
     window.FlyAuFieldTools.openVoiceTaskModal({
       zones: ZONES,
-      defaultZoneId: currentRoute.zoneId || ZONES[0]?.id,
+      defaultZoneId: currentRoute.zoneId || '',
       checkpointMode: false,
       onSubmit(payload) {
         const nextId = `CAPA-GDN-${String(105 + state.capa.length).padStart(3, '0')}`;
@@ -3719,41 +3882,50 @@
     const timeInput = document.getElementById('sched-time');
     const endTimeInput = document.getElementById('sched-end-time');
     const locInput = document.getElementById('sched-location');
+    const auditorInput = document.getElementById('sched-auditor');
     const recToggle = document.getElementById('sched-recurring-toggle');
     const recOptions = document.getElementById('sched-recurrence-options');
 
     if (!modal || !zoneSelect || !tplSelect) return;
 
-    zoneSelect.innerHTML = ZONES.map((z) => `<option value="${z.id}">${escapeHtml(z.name)}</option>`).join('');
-    if (prefillZoneId) zoneSelect.value = prefillZoneId;
+    const allDepts = getAllDepartmentOptions();
+    zoneSelect.innerHTML = `<option value="">— Wybierz strefę z pełnej listy —</option>` + ZONES.map((z) => `<option value="${z.id}">${escapeHtml(z.name)}</option>`).join('');
+    zoneSelect.value = prefillZoneId && ZONES.some((z) => z.id === prefillZoneId) ? prefillZoneId : '';
 
     if (deptSelect) {
-      deptSelect.innerHTML = DEPARTMENTS_PALETTE.map((d) => `<option value="${d.id}">${escapeHtml(d.name)}</option>`).join('');
+      deptSelect.innerHTML = `<option value="">— Wybierz dział z pełnej listy —</option>` + allDepts.map((d) => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.name)}</option>`).join('');
+      deptSelect.value = '';
     }
 
-    function syncTemplatesForZoneAndDept() {
-      const deptId = deptSelect ? deptSelect.value : 'lean';
-      const preferredTpl = resolveTemplateForZoneAndDept(zoneSelect.value, deptId, TEMPLATES);
-      const matching = TEMPLATES.filter((t) => t.zoneId === zoneSelect.value || (preferredTpl && t.id === preferredTpl.id));
-      const list = matching.length > 0 ? matching : TEMPLATES;
-      tplSelect.innerHTML = list.map((t) => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('');
-      if (preferredTpl) tplSelect.value = preferredTpl.id;
-      const selectedTpl = getTemplate(tplSelect.value);
-      if (selectedTpl && !locInput.value) locInput.value = selectedTpl.defaultLocation || '';
+    tplSelect.innerHTML = `<option value="">— Wybierz szablon z pełnej listy —</option>` + TEMPLATES.map((t) => `<option value="${t.id}">${escapeHtml(t.name)} (${t.items.length} pkt)</option>`).join('');
+    tplSelect.value = '';
+    let schedUserPickedTpl = false;
+
+    function suggestTemplateForZoneAndDept() {
+      if (schedUserPickedTpl) return;
+      if (zoneSelect.value && deptSelect && deptSelect.value) {
+        const resolved = resolveDeptOption(deptSelect.value);
+        const preferredTpl = resolveTemplateForZoneAndDept(zoneSelect.value, resolved.deptId, TEMPLATES);
+        if (preferredTpl && TEMPLATES.some((t) => t.id === preferredTpl.id)) {
+          tplSelect.value = preferredTpl.id;
+          if (!locInput.value) locInput.value = preferredTpl.defaultLocation || '';
+        }
+      }
     }
 
     zoneSelect.onchange = () => {
       locInput.value = '';
-      syncTemplatesForZoneAndDept();
+      suggestTemplateForZoneAndDept();
     };
     if (deptSelect) {
       deptSelect.onchange = () => {
-        syncTemplatesForZoneAndDept();
+        suggestTemplateForZoneAndDept();
       };
     }
     tplSelect.onchange = () => {
-      const selectedTpl = getTemplate(tplSelect.value);
-      if (selectedTpl) locInput.value = selectedTpl.defaultLocation || '';
+      schedUserPickedTpl = Boolean(tplSelect.value);
+      const selectedTpl = tplSelect.value ? getTemplate(tplSelect.value) : null;
+      if (selectedTpl && !locInput.value) locInput.value = selectedTpl.defaultLocation || '';
     };
     if (timeInput && endTimeInput) {
       timeInput.onchange = () => {
@@ -3762,7 +3934,10 @@
     }
 
     locInput.value = '';
-    syncTemplatesForZoneAndDept();
+    if (auditorInput) {
+      const curUser = window.FlyAuAuth && typeof window.FlyAuAuth.getCurrentUser === 'function' ? window.FlyAuAuth.getCurrentUser() : null;
+      auditorInput.value = curUser ? curUser.fullName : '';
+    }
     dateInput.value = prefillDate || toISODateLocal(new Date());
     if (timeInput) timeInput.value = '09:00';
     if (endTimeInput) endTimeInput.value = '10:30';
@@ -3796,11 +3971,8 @@
     form?.addEventListener('submit', (e) => {
       e.preventDefault();
       const zoneId = document.getElementById('sched-zone').value;
-      const deptId = document.getElementById('sched-dept')?.value || 'lean';
+      const rawDeptVal = document.getElementById('sched-dept')?.value || '';
       const templateId = document.getElementById('sched-template').value;
-      const tpl = getTemplate(templateId);
-      const zone = getZone(zoneId);
-      const dept = getDeptMeta(deptId);
       const baseDateStr = document.getElementById('sched-date').value;
       const time = document.getElementById('sched-time').value || '09:00';
       const endTime = document.getElementById('sched-end-time')?.value || addMinutesToTimeStr(time, 90);
@@ -3809,7 +3981,16 @@
       const isRecurring = document.getElementById('sched-recurring-toggle').checked;
       const recType = isRecurring ? document.getElementById('sched-recurrence-type').value : 'none';
 
-      if (!baseDateStr || !location || !auditor) return;
+      if (!zoneId || !rawDeptVal || !templateId || !baseDateStr || !location || !auditor) {
+        showToast('Uzupełnij strefę, dział, szablon, datę, lokalizację i audytora.', 'error');
+        return;
+      }
+
+      const tpl = getTemplate(templateId);
+      const zone = getZone(zoneId);
+      const resolved = resolveDeptOption(rawDeptVal);
+      const deptId = resolved.deptId || 'ops';
+      const dept = getDeptMeta(deptId);
 
       const eventTitle = formatScheduledTitle({ zoneId }, zone, dept);
       const [y, m, d] = baseDateStr.split('-').map(Number);
@@ -3912,9 +4093,11 @@
         qrHistory: Array.isArray(options.qrHistory) ? options.qrHistory : [],
         location: options.location || (scheduledEntry ? scheduledEntry.location : tpl.defaultLocation || ''),
         flightReg: 'GDN T2 • OPS',
-        auditor: scheduledEntry ? scheduledEntry.auditor : defaultAuditorLabel,
-        auditorDepartment: (options.deptId || scheduledDeptId) ? resolvedDeptMeta.name : (activeUser ? activeUser.department : resolvedDeptMeta.name),
+        auditor: options.auditor || (scheduledEntry ? scheduledEntry.auditor : defaultAuditorLabel),
+        auditorDepartment: options.auditorDepartment || ((options.deptId || scheduledDeptId) ? resolvedDeptMeta.name : (activeUser ? activeUser.department : resolvedDeptMeta.name)),
         auditorRole: activeUser ? activeUser.role : 'Audytor Wiodący',
+        auditDate: options.auditDate || (scheduledEntry ? scheduledEntry.date : ''),
+        auditTime: options.auditTime || (scheduledEntry ? scheduledEntry.time : ''),
         receiver: activeZone.defaultManager || '',
         executiveNote: '',
         items: tpl.items.map((it) => ({
@@ -4019,6 +4202,17 @@
                 <label class="block text-[11px] font-bold uppercase tracking-wider text-fly-muted mb-1.5">Strefa lotniska</label>
                 <select id="st-zone" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-fly-line text-xs sm:text-sm font-bold text-fly-ink focus:outline-none focus:ring-2 focus:ring-fly-sky">
                   ${ZONES.map((z) => `<option value="${z.id}" ${z.id === d.zoneId ? 'selected' : ''}>${escapeHtml(z.name)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-fly-muted mb-1.5">Dział / Rodzaj audytu</label>
+                <select id="st-dept" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-fly-line text-xs sm:text-sm font-bold text-fly-ink focus:outline-none focus:ring-2 focus:ring-fly-sky">
+                  ${getAllDepartmentOptions()
+                    .map((dep) => {
+                      const depSel = d.auditorDepartment && dep.rawName ? d.auditorDepartment === dep.rawName : dep.id === d.deptId;
+                      return `<option value="${escapeHtml(dep.id)}" ${depSel ? 'selected' : ''}>${escapeHtml(dep.name)}</option>`;
+                    })
+                    .join('')}
                 </select>
               </div>
               <div>
@@ -4902,32 +5096,23 @@
       const newZone = getZone(e.target.value);
       d.zoneId = newZone.id;
       d.receiver = newZone.defaultManager || d.receiver;
-      const matchingTpl = TEMPLATES.find((t) => t.zoneId === newZone.id);
-      if (matchingTpl) {
-        d.templateId = matchingTpl.id;
-        d.location = matchingTpl.defaultLocation || d.location;
-        d.items = matchingTpl.items.map((it) => ({
-          id: it.id,
-          category: it.category,
-          text: it.text,
-          status: null,
-          note: '',
-          remediation: '',
-          priority: 'high',
-          photos: []
-        }));
-        studio.activeIndex = 0;
-      }
+      persistActiveStudioDraft();
+      renderAuditStudio();
+    });
+
+    document.getElementById('st-dept')?.addEventListener('change', (e) => {
+      const resolved = resolveDeptOption(e.target.value);
+      if (resolved.deptId) d.deptId = resolved.deptId;
+      if (resolved.deptLabel) d.auditorDepartment = resolved.deptLabel;
+      persistActiveStudioDraft();
       renderAuditStudio();
     });
 
     document.getElementById('st-template')?.addEventListener('change', (e) => {
       const tpl = getTemplate(e.target.value);
-      const z = getZone(tpl.zoneId);
       d.templateId = tpl.id;
-      d.zoneId = tpl.zoneId;
-      d.receiver = z.defaultManager || d.receiver;
-      d.location = tpl.defaultLocation || d.location;
+      d.auditType = tpl.auditType || (tpl.is5S ? 'lean5s' : 'ops');
+      d.location = d.location || tpl.defaultLocation || '';
       d.items = tpl.items.map((it) => ({
         id: it.id,
         category: it.category,
@@ -4939,6 +5124,7 @@
         photos: []
       }));
       studio.activeIndex = 0;
+      persistActiveStudioDraft();
       renderAuditStudio();
     });
 
@@ -5279,6 +5465,14 @@
     const protocolId = `FAU-EPGD-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
 
     const curUser = window.FlyAuAuth ? window.FlyAuAuth.getCurrentUser() : null;
+    let completedIso = new Date().toISOString();
+    if (d.auditDate && d.auditTime) {
+      const parsedDt = new Date(`${d.auditDate}T${d.auditTime}:00`);
+      if (!Number.isNaN(parsedDt.getTime())) completedIso = parsedDt.toISOString();
+    } else if (d.auditDate) {
+      const parsedDt = new Date(`${d.auditDate}T12:00:00`);
+      if (!Number.isNaN(parsedDt.getTime())) completedIso = parsedDt.toISOString();
+    }
     const completedAudit = {
       id: protocolId,
       templateId: tpl.id,
@@ -5294,7 +5488,7 @@
       auditorRole: d.auditorRole || (curUser && curUser.role) || 'Audytor',
       receiver: d.receiver.trim(),
       executiveNote: d.executiveNote.trim(),
-      completedAt: new Date().toISOString(),
+      completedAt: completedIso,
       score: prog.score,
       counts: { ok: prog.ok, fail: prog.fail, na: prog.na },
       items: d.items.map((it) => ({
@@ -6093,11 +6287,11 @@
       const action = actionBtn.getAttribute('data-action');
 
       if (action === 'start-new-audit') {
-        openNewAuditPickerModal();
+        openNewAuditPickerModal({});
       } else if (action === 'launch-template') {
-        openAuditStudio({ templateId: actionBtn.getAttribute('data-template-id') });
+        openNewAuditPickerModal({ templateId: actionBtn.getAttribute('data-template-id') });
       } else if (action === 'start-zone-audit') {
-        openAuditStudio({ zoneId: actionBtn.getAttribute('data-zone-id') });
+        openNewAuditPickerModal({ zoneId: actionBtn.getAttribute('data-zone-id') });
       } else if (action === 'launch-scheduled') {
         openAuditStudio({ scheduleId: actionBtn.getAttribute('data-schedule-id') });
       } else if (action === 'open-schedule-modal') {
