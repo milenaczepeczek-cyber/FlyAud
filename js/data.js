@@ -126,6 +126,93 @@
     return ZONE_COLORS_PALETTE[zoneId] || FALLBACK_ZONE_COLORS[Math.abs(Number(index) || 0) % FALLBACK_ZONE_COLORS.length];
   }
 
+  const DEPARTMENT_PROFILES = {
+    lean: {
+      mission: 'Standaryzacja 5S, redukcja marnotrawstwa (Muda) oraz wspieranie zespołów na Gemba w utrzymywaniu przejrzystych i bezpiecznych stanowisk pracy.',
+      sops: [
+        { code: 'SOP-5S-01', title: 'Standard 25 pytań 5S i tablice wizualne', tag: '5S Lean', summary: 'Zasady oceny wszystkich 5 filarów (Seiri–Shitsuke) oraz aktualność tablic na stanowiskach GDN.' },
+        { code: 'SOP-5S-02', title: 'Procedura Czerwonej Kartki (Seiri)', tag: 'Selekcja', summary: 'Znakowanie i usuwanie zbędnych materiałów, uszkodzonych wózków i przeterminowanych dokumentów.' },
+        { code: 'SOP-5S-03', title: 'Standard linii poziomych i cieniowania', tag: 'Systematyka', summary: 'Kolorystyka pasów na posadzce, pola odkładcze narzędzi oraz czytelność komunikatów w < 2 sekundy.' }
+      ],
+      seedTeam: [
+        { fullName: 'Anna Nowak', role: 'Audytor Działowy • Lean & Safety', email: 'anna.nowak@airport.gdansk.pl' },
+        { fullName: 'Tomasz Lewandowski', role: 'Inżynier Ciągłego Doskonalenia', email: 't.lewandowski@airport.gdansk.pl' }
+      ]
+    },
+    quality: {
+      mission: 'Zapewnienie najwyższej jakości obsługi pasażerskiej (SLA), spójności dokumentacji ISO 9001 oraz pełnej dostępności dla osób PRM w Porcie GDN.',
+      sops: [
+        { code: 'SOP-ISO-01', title: 'Standardy SLA przepustowości i kolejek PAX', tag: 'SLA', summary: 'Limity czasu oczekiwania w Security Check (< 8 min Fast Track) i zasady otwierania dodatkowych stanowisk.' },
+        { code: 'SOP-ISO-02', title: 'Procedura audytu ISO 9001 i CAPA', tag: 'ISO 9001', summary: 'Dokumentowanie niezgodności, definiowanie działań korygujących i weryfikacja skuteczności Proof of Fix.' },
+        { code: 'SOP-ISO-03', title: 'Standard obsługi i oznakowania PRM', tag: 'PRM', summary: 'Dostępność wind, punktów przywoławczych, piktogramów oraz czas reakcji asysty pasażerskiej.' }
+      ],
+      seedTeam: [
+        { fullName: 'Karolina Wiśniewska', role: 'Audytor ISO 9001 / Jakość', email: 'k.wisniewska@airport.gdansk.pl' },
+        { fullName: 'Michał Mazur', role: 'Specjalista ds. Standardów PAX', email: 'm.mazur@airport.gdansk.pl' }
+      ]
+    },
+    bhp: {
+      mission: 'Ochrona zdrowia i życia pracowników oraz pasażerów: zero zagrożeń FOD, drożne wyjścia ewakuacyjne, ochrona ppoż. i ergonomia stanowisk.',
+      sops: [
+        { code: 'SOP-BHP-01', title: 'Wykaz ŚOI i odzieży ostrzegawczej na płycie', tag: 'ŚOI / PPR', summary: 'Obowiązkowe kamizelki EN ISO 20471, obuwie ochronne S3 oraz ochronniki słuchu na stanowiskach PPS i BHS.' },
+        { code: 'SOP-BHP-02', title: 'Drożność wyjść ewakuacyjnych i E-STOP', tag: 'Ppoż / E-STOP', summary: 'Bezwzględny zakaz zastawiania drzwi EW, hydrantów i przycisków awaryjnych E-STOP paletami ULD.' },
+        { code: 'SOP-BHP-03', title: 'Procedura FOD Walk i obsługi IATA DGR', tag: 'FOD / DGR', summary: 'Codzienne obchody stanowisk postojowych PPS, opróżnianie pojemników FOD oraz separacja materiałów DGR.' }
+      ],
+      seedTeam: [
+        { fullName: 'Jan Kowalski', role: 'Audytor Wiodący • Koordynator BHP', email: 'jan.kowalski@airport.gdansk.pl' },
+        { fullName: 'Piotr Kaczmarek', role: 'Inspektor Ppoż. & EHS', email: 'p.kaczmarek@airport.gdansk.pl' }
+      ]
+    },
+    ops: {
+      mission: 'Płynna, bezpieczna i punktualna obsługa operacji lotniskowych i terminalowych: boarding bramki, turnaround kabiny oraz ruch przed terminalem.',
+      sops: [
+        { code: 'SOP-OPS-01', title: 'Gotowość bramki i otwarcie linii Priority', tag: 'Boarding', summary: 'Checklista 30 min przed STD: FIDS, skanery kart, słupki kolejkowe oraz separacja strefy Non-Schengen.' },
+        { code: 'SOP-OPS-02', title: 'Turnaround 25/35 min & obsługa GSE', tag: 'Ramp / Cabin', summary: 'Punktualne podstawienie sprzętu GSE, stożkowanie wokół skrzydeł i odbiór kabiny po sprzątaniu.' },
+        { code: 'SOP-OPS-03', title: 'Zarządzanie ruchem Forecourt Kiss & Fly', tag: 'Landside', summary: 'Utrzymanie przejezdności pasów drop-off, szlabanów i koordynacja pojazdów służb ratunkowych.' }
+      ],
+      seedTeam: [
+        { fullName: 'Jan Kowalski', role: 'Audytor Wiodący • Operacje GDN', email: 'jan.kowalski@airport.gdansk.pl' },
+        { fullName: 'M. Szymańska', role: 'Kierownik Obsługi Pasażerskiej', email: 'm.szymanska@airport.gdansk.pl' }
+      ]
+    },
+    security_dept: {
+      mission: 'Zabezpieczenie lotnictwa cywilnego (AVSEC) zgodne z KPO i EASA: kontrola dostępu, skanowanie PAX/EDS oraz spójność plomb i kamer.',
+      sops: [
+        { code: 'SOP-SEC-01', title: 'Kalibracja i testy linii EDS / RTG', tag: 'AVSEC', summary: 'Codzienne testy STP przed otwarciem linii, synchronizacja czasu UTC oraz weryfikacja kuwet.' },
+        { code: 'SOP-SEC-02', title: 'Aircraft Security Search i plombowanie', tag: 'Cab Sec', summary: 'Kontrola schowków, kamizelek i plombowanie przed wejściem pasażerów na pokład.' },
+        { code: 'SOP-SEC-03', title: 'Kontrola dostępu SRA i stref Cargo', tag: 'SRA / Cargo', summary: 'Weryfikacja przepustek, skanowanie frachtu i szczelność śluz osobowo-towarowych.' }
+      ],
+      seedTeam: [
+        { fullName: 'Marek Kowalczyk', role: 'Audytor Działowy • Security SOL', email: 'marek.kowalczyk@airport.gdansk.pl' },
+        { fullName: 'Paulina Zielińska', role: 'AVSEC Quality Lead', email: 'p.zielinska@airport.gdansk.pl' }
+      ]
+    },
+    bhs_dept: {
+      mission: 'Niezawodne sortowanie i dostarczanie bagażu rejestrowanego bez opóźnień i uszkodzeń przy zachowaniu dyscypliny 5S w sortowni BHS.',
+      sops: [
+        { code: 'SOP-BHS-01', title: 'Obsługa karuzeli transferowych i bufor wózków', tag: 'BHS', summary: 'Utrzymanie min. 4 pustych wózków w sektorze B oraz właściwe etykietowanie relacyjne.' },
+        { code: 'SOP-BHS-02', title: 'Testy czytników ATR i obsługa zatorów', tag: 'ATR / Flow', summary: 'Codzienny log kalibracji skanerów kodów kreskowych i bezpieczne usuwanie blokad taśmy.' },
+        { code: 'SOP-BHS-03', title: 'Czystość fotokomórek i pasów BHS (Seiso)', tag: '5S BHS', summary: 'Obchody 5-minutowe po każdej fali wylotowej: usuwanie folii i zerwanych przywieszek.' }
+      ],
+      seedTeam: [
+        { fullName: 'Tomasz Zieliński', role: 'Kierownik Sortowni Bagażu BHS', email: 't.zielinski@airport.gdansk.pl' },
+        { fullName: 'Łukasz Kamiński', role: 'Brygadzista Logistyki BHS', email: 'l.kaminski@airport.gdansk.pl' }
+      ]
+    },
+    maintenance: {
+      mission: 'Utrzymanie ciągłości technicznej infrastruktury GDN: przenośniki BHS, oświetlenie płyty PPS, rękawy PBB oraz kalibracja narzędzi MRO.',
+      sops: [
+        { code: 'SOP-UR-01', title: 'Przeglądy prewencyjne przenośników BHS', tag: 'PM BHS', summary: 'Kontrola hałasu łożysk, naciągu pasów oraz czujników optycznych linii sortowniczych.' },
+        { code: 'SOP-UR-02', title: 'Utrzymanie rękawów PBB i oświetlenia PPS', tag: 'PBB / PPS', summary: 'Cotygodniowe testy czujników najazdowych PBB, progów antypoślizgowych i masztów płyty.' },
+        { code: 'SOP-UR-03', title: 'Metrologia i kalibracja narzędzi Part-145', tag: 'MRO Tools', summary: 'Nadzór nad terminami wzorcowania kluczy dynamometrycznych i tablicami cieni MRO.' }
+      ],
+      seedTeam: [
+        { fullName: 'inż. Dariusz Wójcik', role: 'Kierownik Obsługi Technicznej', email: 'd.wojcik@airport.gdansk.pl' },
+        { fullName: 'Krzysztof Wiśniewski', role: 'Technik Utrzymania Ruchu', email: 'k.wisniewski@airport.gdansk.pl' }
+      ]
+    }
+  };
+
   const KAIZEN_QUOTES = [
     {
       quote: 'Szukajmy zgodności, a nie błędów.',
@@ -1807,6 +1894,97 @@
       }
     ];
 
+    const kaizenIdeas = [
+      {
+        id: 'KZN-101',
+        deptId: 'lean',
+        zoneId: 'kissfly',
+        title: 'Piktogramowe tablice 10 min na wysięgniku przed wjazdem Kiss & Fly',
+        description: 'Kierowcy z daleka zobaczą wyraźny limit 10 min zanim wjadą w zatokę — mniej zatrzymań i szybsza rotacja.',
+        author: 'Anna Nowak (Lean & Ciągłe Doskonalenie)',
+        status: 'review',
+        votes: 14,
+        createdAt: shiftDateTimeISO(-2, 10, 0)
+      },
+      {
+        id: 'KZN-102',
+        deptId: 'lean',
+        zoneId: 'gates',
+        title: 'Naklejki cieniowane pod 2 skanery i kosz na okładki kart boardingowych przy Gate A4',
+        description: 'Stałe miejsce odkładcze na ladzie skraca czas przygotowania stanowiska przed boardingiem o ok. 3 minuty.',
+        author: 'Tomasz Lewandowski (Lean & Ciągłe Doskonalenie)',
+        status: 'implemented',
+        votes: 19,
+        createdAt: shiftDateTimeISO(-5, 11, 20)
+      },
+      {
+        id: 'KZN-103',
+        deptId: 'quality',
+        zoneId: 'landside',
+        title: 'Wyższy kontrast piktogramu punktu asysty PRM przy wejściu głównym T2',
+        description: 'Dodatkowy kaseton naprowadzający od strony parkingu Kiss & Fly ułatwi szybkie odnalezienie punktu PRM.',
+        author: 'Karolina Wiśniewska (Jakość i ISO)',
+        status: 'new',
+        votes: 11,
+        createdAt: shiftDateTimeISO(-1, 9, 15)
+      },
+      {
+        id: 'KZN-104',
+        deptId: 'bhp',
+        zoneId: 'bhs',
+        title: 'Żółto-czarne pasy buforowe na posadzce wokół przycisków E-STOP w BHS',
+        description: 'Wyraźne strefy bez składowania zagwarantują 100% widoczności i dostępu do wyłącznika awaryjnego.',
+        author: 'Jan Kowalski (BHP / EHS)',
+        status: 'review',
+        votes: 17,
+        createdAt: shiftDateTimeISO(-1, 14, 40)
+      },
+      {
+        id: 'KZN-105',
+        deptId: 'ops',
+        zoneId: 'gates',
+        title: 'Automatyczne otwieranie drugiej linii Priority przy >160 PAX w systemie FIDS',
+        description: 'Szybsza decyzja agenta na bramce zmniejszy zagęszczenie kolejki w pirsie Non-Schengen.',
+        author: 'M. Szymańska (Operacje Terminalowe)',
+        status: 'new',
+        votes: 9,
+        createdAt: shiftDateTimeISO(-3, 8, 30)
+      },
+      {
+        id: 'KZN-106',
+        deptId: 'security_dept',
+        zoneId: 'security',
+        title: 'Dodatkowy zwrotny wózek na puste kuwety bezpośrednio przy wyjściu z Linii 3',
+        description: 'Rozładuje zator kuwet na końcu taśmy bez konieczności przechodzenia kontrolera między liniami.',
+        author: 'Marek Kowalczyk (Kontrola Bezpieczeństwa)',
+        status: 'implemented',
+        votes: 15,
+        createdAt: shiftDateTimeISO(-4, 13, 10)
+      },
+      {
+        id: 'KZN-107',
+        deptId: 'bhs_dept',
+        zoneId: 'bhs',
+        title: 'Kolorowe etykiety magnetyczne na wózkach bagażowych w Sektorze B',
+        description: 'Ułatwiają natychmiastową identyfikację wolnego i przypisanego wózka bez podchodzenia z daleka.',
+        author: 'Tomasz Zieliński (Obsługa Bagażowa BHS)',
+        status: 'new',
+        votes: 12,
+        createdAt: shiftDateTimeISO(-2, 16, 0)
+      },
+      {
+        id: 'KZN-108',
+        deptId: 'maintenance',
+        zoneId: 'hangar',
+        title: 'Kod QR z datą następnej kalibracji na każdym kluczu dynamometrycznym MRO',
+        description: 'Skan telefonem w 1 sekundę potwierdza ważność wzorcowania podczas audytu Part-145.',
+        author: 'inż. Dariusz Wójcik (Utrzymanie Ruchu)',
+        status: 'implemented',
+        votes: 21,
+        createdAt: shiftDateTimeISO(-6, 12, 0)
+      }
+    ];
+
     return {
       zones,
       templates,
@@ -1814,6 +1992,7 @@
       scheduled,
       capa,
       mapPins,
+      kaizenIdeas,
       customMapImage: ''
     };
   }
@@ -1824,6 +2003,7 @@
     CORE_ANALYTICS_ZONE_IDS,
     ZONE_COLORS_PALETTE,
     getZoneColorMeta,
+    DEPARTMENT_PROFILES,
     KAIZEN_QUOTES,
     FIVE_S_PILLARS,
     DEFAULT_ICON,
