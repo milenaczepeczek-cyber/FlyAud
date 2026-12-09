@@ -233,7 +233,13 @@
             <span id="epgd-clock-local" class="font-mono text-[#0F172A]">--:--:--</span>
             <span id="epgd-clock-zulu" class="font-mono text-[11px] text-[#3B82F6] hidden md:inline">--:--:-- Z</span>
             <span class="text-[#CBD5E1] hidden sm:inline">•</span>
-            <span class="text-[#15803D] font-semibold hidden sm:inline">Audyt terenowy aktywny</span>
+            <span class="text-[#15803D] font-semibold hidden sm:inline-flex items-center gap-1.5">
+              <span class="live-dot-wrap" aria-hidden="true">
+                <span class="live-dot-ping bg-[#22C55E]"></span>
+                <span class="live-dot-core bg-[#16A34A]"></span>
+              </span>
+              <span>Audyt terenowy aktywny</span>
+            </span>
           </button>
 
           <!-- Offline-First Sync Pill -->

@@ -168,7 +168,8 @@
             stroke="${seg.color}"
             stroke-width="${strokeW}"
             stroke-linecap="butt"
-            stroke-dasharray="${arcLen} ${+(circ - arcLen).toFixed(2)}"
+            stroke-dasharray="0 ${circ.toFixed(2)}"
+            data-target-dasharray="${arcLen} ${+(circ - arcLen).toFixed(2)}"
             stroke-dashoffset="${offset}"
             transform="rotate(-90 ${cx} ${cy})"
             class="donut-seg"
@@ -176,6 +177,7 @@
             data-donut-zone-name="${escapeHtml(zoneName)}"
             data-donut-dept-id="${escapeHtml(seg.deptId)}"
             data-donut-dept-name="${escapeHtml(seg.deptName)}"
+            data-donut-short="${escapeHtml(seg.shortName)}"
             data-donut-color="${escapeHtml(seg.color)}"
             data-donut-score="${seg.score}"
             data-donut-missing="${seg.missingPct}"
@@ -187,15 +189,73 @@
 
     const avgPct = Math.max(0, Math.min(100, Math.round(Number(overallScore) || 0)));
     return `
-      <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" class="shrink-0 overflow-visible select-none">
+      <svg
+        width="${size}"
+        height="${size}"
+        viewBox="0 0 ${size} ${size}"
+        class="multi-donut-svg shrink-0 overflow-visible select-none"
+        data-multi-donut="${escapeHtml(zoneId)}"
+        data-default-score="${avgPct}%"
+        data-default-label="ŚREDNIA"
+      >
         <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#F1F5F9" stroke-width="${strokeW}" />
         ${arcsHtml}
-        <text x="${cx}" y="${cy + 3}" text-anchor="middle" fill="#0F172A"
-          font-family="'JetBrains Mono', monospace" font-size="22" font-weight="700">${avgPct}%</text>
-        <text x="${cx}" y="${cy + 18}" text-anchor="middle" fill="#64748B"
+        <text x="${cx}" y="${cy - 2}" text-anchor="middle" fill="#0F172A"
+          class="donut-center-val transition-colors duration-150"
+          data-countup="${avgPct}" data-suffix="%"
+          font-family="'JetBrains Mono', monospace" font-size="22" font-weight="700">0%</text>
+        <text x="${cx}" y="${cy + 13}" text-anchor="middle" fill="#64748B"
+          class="donut-center-sub"
           font-family="'Plus Jakarta Sans', sans-serif" font-size="9" font-weight="700" letter-spacing="0.06em">ŚREDNIA</text>
+        <text x="${cx}" y="${cy + 25}" text-anchor="middle" fill="#15803D"
+          class="donut-center-detail"
+          font-family="'Plus Jakarta Sans', sans-serif" font-size="8.5" font-weight="600"></text>
       </svg>
     `;
+  }
+
+  function animateStatisticsIn(rootEl) {
+    if (!rootEl) return;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        rootEl.querySelectorAll('.svg-ring-progress[data-target-offset]').forEach((circle) => {
+          circle.setAttribute('stroke-dashoffset', circle.getAttribute('data-target-offset'));
+        });
+        rootEl.querySelectorAll('.donut-seg[data-target-dasharray]').forEach((seg) => {
+          seg.setAttribute('stroke-dasharray', seg.getAttribute('data-target-dasharray'));
+        });
+        rootEl.querySelectorAll('.bar-animate[data-target-width]').forEach((bar) => {
+          bar.style.width = bar.getAttribute('data-target-width');
+        });
+      });
+    });
+
+    const counters = Array.from(rootEl.querySelectorAll('[data-countup]'));
+    if (!counters.length) return;
+    const duration = 680;
+    const startTime = performance.now();
+
+    function step(now) {
+      const t = Math.min(1, (now - startTime) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      counters.forEach((el) => {
+        const target = Number(el.getAttribute('data-countup') || 0);
+        const suffix = el.getAttribute('data-suffix') || '';
+        const val = Math.round(target * eased);
+        el.textContent = `${val}${suffix}`;
+      });
+      if (t < 1) {
+        requestAnimationFrame(step);
+      } else {
+        counters.forEach((el) => {
+          const target = Number(el.getAttribute('data-countup') || 0);
+          const suffix = el.getAttribute('data-suffix') || '';
+          el.textContent = `${target}${suffix}`;
+        });
+      }
+    }
+
+    requestAnimationFrame(step);
   }
 
   function getScoreGaugeTheme(percent) {
@@ -224,10 +284,11 @@
       <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" class="shrink-0">
         <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${trackColor}" stroke-width="5.5" />
         <circle cx="${cx}" cy="${cy}" r="${r}" class="svg-ring-progress" fill="none" stroke="${color}" stroke-width="5.5"
-          stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${offset}"
+          stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${circ}" data-target-offset="${offset}"
           transform="rotate(-90 ${cx} ${cy})" />
         <text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="#0F172A"
-          font-family="'JetBrains Mono', monospace" font-size="12" font-weight="600">${pct}%</text>
+          data-countup="${pct}" data-suffix="%"
+          font-family="'JetBrains Mono', monospace" font-size="12" font-weight="600">0%</text>
       </svg>
     `;
   }
@@ -1144,6 +1205,7 @@
     getScoreGaugeTheme,
     renderDepartmentLegend,
     renderMultiSegmentDonut,
+    animateStatisticsIn,
     renderFlatDonutGauge,
     renderFlatSparkline,
     renderProofOfFixView,
