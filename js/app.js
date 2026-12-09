@@ -14,6 +14,8 @@
     AUDIT_TYPES,
     DEPARTMENTS_PALETTE,
     CORE_ANALYTICS_ZONE_IDS,
+    ZONE_COLORS_PALETTE,
+    KAIZEN_QUOTES,
     buildSeedData,
     createSimulatedEvidencePhoto,
     FIVE_S_PILLARS,
@@ -36,6 +38,9 @@
   let expandedStartZoneId = null;
   let expandedZoneKpi = { zoneId: null, deptId: null };
   let analyticsFilter = { zoneId: 'all', deptId: 'all', status: 'all' };
+  let analyticsPerspective = 'both'; // 'both' | 'zones' | 'depts'
+  let kaizenQuoteIdx = 0;
+  let planeSpinPaused = false;
   let calendarDeptFilter = 'all';
   let calPopoverHideTimer = null;
 
@@ -1280,6 +1285,13 @@
   function renderStartView(container) {
     const ent = window.FlyAuEnterprise;
     const recDetector = ent ? ent.analyzeRecidivism(state.audits, state.capa) : null;
+    const { zoneAnalytics: gdnZoneAnalytics, deptRankings: gdnDeptRankings } = computeZoneDeptAnalytics();
+    const topDepts = [...gdnDeptRankings].sort((a, b) => b.avgScore - a.avgScore).slice(0, 3);
+    const topZones = [...gdnZoneAnalytics].sort((a, b) => b.overallScore - a.overallScore).slice(0, 3);
+    const quotesList = Array.isArray(KAIZEN_QUOTES) && KAIZEN_QUOTES.length ? KAIZEN_QUOTES : [{ quote: 'Kaizen to małe kroki każdego dnia.', author: 'Lean Management' }];
+    const activeQuote = quotesList[kaizenQuoteIdx % quotesList.length];
+    const nowHour = new Date().getHours();
+    const greetingText = nowHour >= 5 && nowHour < 18 ? 'Dzień dobry' : 'Dobry wieczór';
 
     // Gather all departments for department filter dropdown
     const deptSet = new Set(window.FlyAuAuth ? window.FlyAuAuth.DEPARTMENTS : []);
@@ -1369,46 +1381,172 @@
       return true;
     });
 
+    const renderPodiumBlock = (items, type) => {
+      // Visual podium arrangement: 2nd (left), 1st (center tallest), 3rd (right)
+      const order = [
+        { rank: 2, item: items[1], h: '64px', boxCls: 'bg-[#F8FAFC] border-[#CBD5E1]', rankBadge: '2. miejsce', isWinner: false },
+        { rank: 1, item: items[0], h: '92px', boxCls: 'bg-[#EFF6FF] border-[#60A5FA]', rankBadge: '👑 1. Lider', isWinner: true },
+        { rank: 3, item: items[2], h: '48px', boxCls: 'bg-[#F8FAFC] border-[#E2E8F0]', rankBadge: '3. miejsce', isWinner: false }
+      ].filter((x) => x.item);
+
+      return `
+        <div class="grid grid-cols-3 gap-2.5 items-end pt-2">
+          ${order
+            .map((slot) => {
+              const title = type === 'dept' ? slot.item.dept.shortName : slot.item.zone.shortName;
+              const score = type === 'dept' ? slot.item.avgScore : slot.item.overallScore;
+              const subInfo = type === 'dept' ? `${slot.item.openCount} uwag` : `${slot.item.totalOpen} braków`;
+              const accentColor = type === 'dept' ? slot.item.dept.color : '#3B82F6';
+              const clickAttr = type === 'dept' ? `data-podium-dept="${slot.item.dept.id}"` : `data-nav="zone" data-zone="${slot.item.zone.id}"`;
+              return `
+                <button
+                  type="button"
+                  ${clickAttr}
+                  class="group flex flex-col items-center justify-end text-center cursor-pointer focus:outline-none"
+                >
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold mb-1.5 ${
+                    slot.isWinner ? 'bg-[#60A5FA] text-white' : 'bg-[#F1F5F9] text-[#475569] border border-[#E2E8F0]'
+                  }">
+                    ${slot.rankBadge}
+                  </span>
+                  <span class="text-xs font-bold text-[#0F172A] truncate max-w-full px-1 group-hover:text-[#2563EB] transition-colors">
+                    ${escapeHtml(title)}
+                  </span>
+                  <span class="text-[10px] text-[#64748B] mb-1.5">${subInfo}</span>
+                  <div
+                    class="podium-pillar w-full rounded-t-xl border-2 flex flex-col items-center justify-center px-1.5 overflow-hidden ${slot.boxCls} group-hover:border-[#60A5FA]"
+                    style="height:0px;"
+                    data-target-height="${slot.h}"
+                  >
+                    <span class="font-mono text-base sm:text-lg font-bold" style="color:${slot.isWinner ? '#1D4ED8' : accentColor};" data-countup="${score}" data-suffix="%">0%</span>
+                    <span class="text-[9px] font-semibold uppercase tracking-wider text-[#64748B]">zgodności</span>
+                  </div>
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+      `;
+    };
+
     container.innerHTML = `
       <div class="animate-view space-y-6">
-        <!-- HEADER SECTION (MATCHING REFERENCE SCREENSHOT 1:1) -->
-        <section class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <h1 class="text-2xl sm:text-[26px] font-bold tracking-tight text-[#0F172A]">
-              Przegląd audytu i stan wdrożenia — Port Lotniczy Gdańsk (GDN)
-            </h1>
-            <p class="text-sm text-[#64748B] mt-1">
-              Podsumowanie wyników audytu, zgodności EASA ADR i postępów implementacji. Kliknij kartę, aby zobaczyć szczegóły.
-            </p>
-          </div>
+        <!-- LEAN & KAIZEN HERO BANNER WITH DRIFTING BABY BLUE CLOUDS & 3D ROTATING AIRPLANE -->
+        <section class="hero-kaizen-banner p-5 sm:p-7">
+          <!-- Drifting Baby Blue Clouds -->
+          <svg class="kaizen-cloud kaizen-cloud-a -top-6 right-12 w-56 h-28 opacity-75" viewBox="0 0 240 120" fill="none" aria-hidden="true">
+            <path d="M46 94h144c20 0 34-13 34-30 0-15-11-27-26-29-5-18-22-30-42-30-19 0-36 11-42 28-6-3-12-4-19-4-20 0-36 14-39 32-13 2-23 13-23 26 0 15 11 27 27 27z" fill="#BAE6FD"/>
+          </svg>
+          <svg class="kaizen-cloud kaizen-cloud-b -bottom-8 left-1/3 w-64 h-28 opacity-65" viewBox="0 0 260 120" fill="none" aria-hidden="true">
+            <path d="M52 98h154c19 0 33-12 33-28 0-14-11-26-25-28-6-18-24-31-45-31-20 0-38 12-44 30-5-2-11-3-17-3-20 0-36 14-39 32-12 2-21 12-21 25 0 13 10 23 24 23z" fill="#E0F2FE"/>
+          </svg>
+          <svg class="kaizen-cloud kaizen-cloud-a top-8 -left-10 w-44 h-24 opacity-55" viewBox="0 0 200 100" fill="none" aria-hidden="true">
+            <path d="M36 82h124c16 0 28-10 28-24 0-12-9-22-21-24-5-15-19-25-36-25-16 0-30 10-35 24-5-2-10-3-15-3-16 0-29 11-31 26-10 2-18 10-18 21 0 12 9 25 24 25z" fill="#DBEAFE"/>
+          </svg>
 
-          <div class="flex flex-col sm:items-end gap-2.5 shrink-0">
-            <div class="flex flex-wrap items-center gap-2">
-              <select
-                id="start-dept-filter"
-                title="Filtruj wyniki dashboardu według działu audytującego"
-                class="px-3 py-1.5 rounded-xl bg-white border border-[#E2E8F0] text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#60A5FA]"
-              >
-                <option value="all" ${startDeptFilter === 'all' ? 'selected' : ''}>Wszystkie działy (${allAuditsSortedRaw.length})</option>
-                ${allDepartments.map((dept) => `<option value="${escapeHtml(dept)}" ${startDeptFilter === dept ? 'selected' : ''}>Dział: ${escapeHtml(dept)}</option>`).join('')}
-              </select>
-              <div class="aero-tab-track">
-                <button type="button" data-start-view-tab="overview" class="aero-tab px-3 py-1 text-xs ${startTab === 'overview' ? 'active' : ''}">Przegląd</button>
-                <button type="button" data-nav="compare" class="aero-tab px-3 py-1 text-xs">Porównanie stref</button>
-                <button type="button" data-nav="proof" class="aero-tab px-3 py-1 text-xs">Postęp wdrożenia</button>
+          <div class="relative z-10 space-y-5">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div class="flex items-start sm:items-center gap-4">
+                <!-- 3D Rotating White Airplane on Baby Blue -->
+                <button
+                  type="button"
+                  id="plane-3d-toggle"
+                  title="Kliknij, aby wstrzymać/wznowić obrót 3D (najechanie przyspiesza)"
+                  class="plane-3d-stage shrink-0 focus:outline-none ${planeSpinPaused ? 'is-paused' : ''}"
+                >
+                  <div class="plane-3d-badge">
+                    <svg class="w-8 h-8 -rotate-45" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M21 16v-2l-8-5V3.5A1.5 1.5 0 0 0 11.5 2 1.5 1.5 0 0 0 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
+                    </svg>
+                  </div>
+                </button>
+
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="status-info text-[11px] font-semibold px-2.5 py-0.5 rounded-full">Lean &amp; Kaizen • Respect for People</span>
+                    <span class="text-[11px] font-mono text-[#64748B]">EPGD / GDN</span>
+                  </div>
+                  <h1 class="text-2xl sm:text-[26px] font-bold tracking-tight text-[#0F172A] mt-1">
+                    ${greetingText} — Port Lotniczy Gdańsk (GDN)
+                  </h1>
+                  <p class="text-sm text-[#475569] mt-0.5">
+                    Wspieramy zespoły na stanowiskach pracy, doceniamy 100% standardy i wspólnie doskonalimy bezpieczeństwo operacji.
+                  </p>
+                </div>
+              </div>
+
+              <div class="flex flex-col sm:items-end gap-2.5 shrink-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <select
+                    id="start-dept-filter"
+                    title="Filtruj wyniki dashboardu według działu audytującego"
+                    class="px-3 py-1.5 rounded-xl bg-white border border-[#E2E8F0] text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#60A5FA]"
+                  >
+                    <option value="all" ${startDeptFilter === 'all' ? 'selected' : ''}>Wszystkie działy (${allAuditsSortedRaw.length})</option>
+                    ${allDepartments.map((dept) => `<option value="${escapeHtml(dept)}" ${startDeptFilter === dept ? 'selected' : ''}>Dział: ${escapeHtml(dept)}</option>`).join('')}
+                  </select>
+                  <div class="aero-tab-track">
+                    <button type="button" data-start-view-tab="overview" class="aero-tab px-3 py-1 text-xs ${startTab === 'overview' ? 'active' : ''}">Przegląd</button>
+                    <button type="button" data-nav="compare" class="aero-tab px-3 py-1 text-xs">Wskaźniki KPI</button>
+                    <button type="button" data-nav="proof" class="aero-tab px-3 py-1 text-xs">Postęp wdrożenia</button>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2.5">
+                  ${
+                    latestAudit
+                      ? `<button type="button" data-action="download-board-pdf" data-audit-id="${latestAudit.id}" class="btn-action-outline px-3.5 py-2 rounded-xl text-xs inline-flex items-center gap-1.5"><span>⬇</span><span>Eksportuj raport (PDF)</span></button>`
+                      : ''
+                  }
+                  <button type="button" data-action="start-new-audit" class="btn-primary-flat px-4 py-2 rounded-xl text-xs inline-flex items-center gap-1.5">
+                    <span>+</span>
+                    <span>Nowy audyt</span>
+                  </button>
+                </div>
               </div>
             </div>
-            <div class="flex items-center gap-2.5">
-              ${
-                latestAudit
-                  ? `<button type="button" data-action="download-board-pdf" data-audit-id="${latestAudit.id}" class="btn-action-outline px-3.5 py-2 rounded-xl text-xs inline-flex items-center gap-1.5"><span>⬇</span><span>Eksportuj raport (PDF)</span></button>`
-                  : ''
-              }
-              <button type="button" data-action="start-new-audit" class="btn-primary-flat px-4 py-2 rounded-xl text-xs inline-flex items-center gap-1.5">
-                <span>+</span>
-                <span>Nowy audyt</span>
+
+            <!-- Kaizen Quote / Inspiration Strip -->
+            <div class="bg-white/90 border border-[#DBEAFE] rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-start gap-2.5 min-w-0">
+                <span class="w-6 h-6 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-[#2563EB] flex items-center justify-center text-xs shrink-0 mt-0.5">✦</span>
+                <div class="min-w-0">
+                  <p class="text-xs sm:text-[13px] font-medium text-[#0F172A] leading-snug">„${escapeHtml(activeQuote.quote)}”</p>
+                  <span class="text-[10px] font-mono text-[#64748B] block mt-0.5">${escapeHtml(activeQuote.author)}</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                id="kaizen-next-quote"
+                class="btn-action-outline px-3 py-1.5 rounded-lg text-[11px] shrink-0 self-start sm:self-center"
+              >
+                Kolejna myśl Kaizen →
               </button>
             </div>
+          </div>
+        </section>
+
+        <!-- PODIUM LIDERÓW (TOP DZIAŁ & TOP STREFA) -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="exec-card exec-card-hoverable p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <span class="text-[10px] font-mono uppercase tracking-wider text-[#3B82F6] font-bold">Ranking zgodności Lean</span>
+                <h2 class="text-sm font-bold text-[#0F172A]">Podium Działów — Top 3 w Porcie GDN</h2>
+              </div>
+              <button type="button" data-nav="compare" class="text-xs font-semibold text-[#3B82F6] hover:underline cursor-pointer">Pełna analityka →</button>
+            </div>
+            ${renderPodiumBlock(topDepts, 'dept')}
+          </div>
+
+          <div class="exec-card exec-card-hoverable p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <span class="text-[10px] font-mono uppercase tracking-wider text-[#3B82F6] font-bold">Standard operacyjny</span>
+                <h2 class="text-sm font-bold text-[#0F172A]">Podium Stref Lotniska — Top 3 GDN</h2>
+              </div>
+              <button type="button" data-nav="compare" class="text-xs font-semibold text-[#3B82F6] hover:underline cursor-pointer">Zobacz strefy →</button>
+            </div>
+            ${renderPodiumBlock(topZones, 'zone')}
           </div>
         </section>
 
@@ -1890,6 +2028,25 @@
         </section>
       </div>
     `;
+
+    document.getElementById('plane-3d-toggle')?.addEventListener('click', () => {
+      planeSpinPaused = !planeSpinPaused;
+      document.getElementById('plane-3d-toggle')?.classList.toggle('is-paused', planeSpinPaused);
+    });
+
+    document.getElementById('kaizen-next-quote')?.addEventListener('click', () => {
+      kaizenQuoteIdx = (kaizenQuoteIdx + 1) % Math.max(1, (KAIZEN_QUOTES || []).length);
+      renderStartView(container);
+    });
+
+    container.querySelectorAll('[data-podium-dept]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        analyticsFilter.deptId = btn.getAttribute('data-podium-dept') || 'all';
+        analyticsFilter.zoneId = 'all';
+        analyticsPerspective = 'depts';
+        navigate('compare');
+      });
+    });
 
     document.getElementById('start-dept-filter')?.addEventListener('change', (e) => {
       startDeptFilter = e.target.value;
@@ -2546,6 +2703,41 @@
       return { dept, avgScore, openCount, lowestZone };
     });
 
+    const zoneColorsMap = ZONE_COLORS_PALETTE || {};
+    const deptAnalytics = DEPARTMENTS_PALETTE.map((dept) => {
+      const zoneSegments = zoneAnalytics.map((za) => {
+        const zSeg = za.segments.find((s) => s.deptId === dept.id);
+        const zCol = zoneColorsMap[za.zone.id] || { color: '#60A5FA', softBg: '#EFF6FF', softBorder: '#BFDBFE', textColor: '#1D4ED8' };
+        return {
+          segKey: za.zone.id,
+          zoneId: za.zone.id,
+          zoneName: za.zone.shortName,
+          deptId: dept.id,
+          deptName: dept.name,
+          shortName: za.zone.shortName,
+          color: zCol.color,
+          softBg: zCol.softBg,
+          softBorder: zCol.softBorder,
+          textColor: zCol.textColor,
+          score: zSeg ? zSeg.score : 100,
+          missingPct: zSeg ? zSeg.missingPct : 0,
+          openCount: zSeg ? zSeg.openCount : 0
+        };
+      });
+      const avgScore = zoneSegments.length
+        ? Math.round(zoneSegments.reduce((sum, s) => sum + s.score, 0) / zoneSegments.length)
+        : 100;
+      const totalOpen = zoneSegments.reduce((sum, s) => sum + s.openCount, 0);
+      const perfectZones = zoneSegments.filter((s) => s.score === 100).length;
+      return {
+        dept,
+        segments: zoneSegments,
+        overallScore: avgScore,
+        totalOpen,
+        perfectZones
+      };
+    });
+
     const allDeficiencies = [];
     let perfectPairsCount = 0;
     zoneAnalytics.forEach((za) => {
@@ -2589,14 +2781,14 @@
       return b.score - a.score;
     });
 
-    return { zoneAnalytics, deptRankings, allDeficiencies, perfectPairsCount };
+    return { zoneAnalytics, deptAnalytics, deptRankings, allDeficiencies, perfectPairsCount };
   }
 
   function renderCompareView(container) {
     hideFloatingOverlays();
     destroyCompareCharts();
     const ent = window.FlyAuEnterprise;
-    const { zoneAnalytics, deptRankings, allDeficiencies, perfectPairsCount } = computeZoneDeptAnalytics();
+    const { zoneAnalytics, deptAnalytics, deptRankings, allDeficiencies, perfectPairsCount } = computeZoneDeptAnalytics();
 
     const airportAvg = Math.round(zoneAnalytics.reduce((a, z) => a + z.overallScore, 0) / Math.max(1, zoneAnalytics.length));
     const bestZone = [...zoneAnalytics].sort((a, b) => b.overallScore - a.overallScore)[0];
@@ -2626,7 +2818,12 @@
               Widoczne są wszystkie obszary — w tym wzorcowe wyniki <strong class="text-[#15803D]">100% zgodności</strong>. Najedź na kolorowy wycinek kółka lub kliknij, aby zawęzić wykaz.
             </p>
           </div>
-          <div class="flex items-center gap-2 shrink-0">
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <div class="aero-tab-track">
+              <button type="button" data-an-persp="both" class="aero-tab px-3 py-1.5 text-xs ${analyticsPerspective === 'both' ? 'active' : ''}">Oba widoki</button>
+              <button type="button" data-an-persp="zones" class="aero-tab px-3 py-1.5 text-xs ${analyticsPerspective === 'zones' ? 'active' : ''}">Widok A: Strefy × Działy</button>
+              <button type="button" data-an-persp="depts" class="aero-tab px-3 py-1.5 text-xs ${analyticsPerspective === 'depts' ? 'active' : ''}">Widok B: Działy × Strefy</button>
+            </div>
             <button type="button" data-action="start-new-audit" class="btn-primary-flat px-4 py-2 rounded-xl text-xs inline-flex items-center gap-1.5">
               <span>+</span>
               <span>Nowy audyt</span>
@@ -2668,89 +2865,218 @@
           </div>
         </section>
 
-        <!-- 5 MULTI-SEGMENT DONUT CHARTS FOR GDN ZONES -->
-        <section class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          ${zoneAnalytics
-            .map((za) => {
-              const isZoneFiltered = analyticsFilter.zoneId === za.zone.id;
-              const isZoneLiveToday =
-                (studio.open && studio.draft && studio.draft.zoneId === za.zone.id) ||
-                state.scheduled.some((s) => s.zoneId === za.zone.id && s.date === todayIso && s.status !== 'completed');
-              return `
-                <article class="exec-card exec-card-hoverable p-5 space-y-4 ${isZoneFiltered ? 'border-[#3B82F6]' : ''}">
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                      <span class="w-8 h-8 rounded-lg bg-[#EFF6FF] border border-[#DBEAFE] text-[#2563EB] flex items-center justify-center shrink-0">
-                        ${za.zone.icon}
-                      </span>
-                      <div class="min-w-0">
-                        <div class="flex items-center gap-1.5 flex-wrap">
-                          <h2 class="text-sm font-bold text-[#0F172A] truncate">${escapeHtml(za.zone.name)}</h2>
-                          ${
-                            isZoneLiveToday
-                              ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#DCFCE7] border border-[#BBF7D0] text-[#15803D] text-[10px] font-semibold shrink-0"><span class="live-dot-wrap" aria-hidden="true"><span class="live-dot-ping bg-[#22C55E]"></span><span class="live-dot-core bg-[#16A34A]"></span></span>Live</span>`
-                              : ''
-                          }
-                        </div>
-                        <span class="text-[11px] font-mono text-[#64748B]">${escapeHtml(za.zone.code)} • ${za.totalOpen > 0 ? `${za.totalOpen} otwartych braków` : '100% brak odchyleń'}</span>
-                      </div>
-                    </div>
-                    <button type="button" data-nav="zone" data-zone="${za.zone.id}" class="btn-action-outline px-2.5 py-1 rounded-lg text-[11px] shrink-0">Strefa →</button>
+        <!-- WIDOK A: 5 MULTI-SEGMENT DONUT CHARTS FOR GDN ZONES -->
+        ${
+          analyticsPerspective === 'both' || analyticsPerspective === 'zones'
+            ? `
+              <section class="space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <h2 class="text-sm font-bold uppercase tracking-wider text-[#475569]">Widok A: Strefy lotniska z podziałem na działy</h2>
+                  <span class="text-[11px] text-[#64748B]">Najedź na wycinek działu, aby podejrzeć wynik</span>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                  ${zoneAnalytics
+                    .map((za) => {
+                      const isZoneFiltered = analyticsFilter.zoneId === za.zone.id;
+                      const isZoneLiveToday =
+                        (studio.open && studio.draft && studio.draft.zoneId === za.zone.id) ||
+                        state.scheduled.some((s) => s.zoneId === za.zone.id && s.date === todayIso && s.status !== 'completed');
+                      return `
+                        <article class="exec-card exec-card-hoverable p-5 space-y-4 ${isZoneFiltered ? 'border-[#3B82F6]' : ''}">
+                          <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                              <span class="w-8 h-8 rounded-lg bg-[#EFF6FF] border border-[#DBEAFE] text-[#2563EB] flex items-center justify-center shrink-0">
+                                ${za.zone.icon}
+                              </span>
+                              <div class="min-w-0">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                  <h3 class="text-sm font-bold text-[#0F172A] truncate">${escapeHtml(za.zone.name)}</h3>
+                                  ${
+                                    isZoneLiveToday
+                                      ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#DCFCE7] border border-[#BBF7D0] text-[#15803D] text-[10px] font-semibold shrink-0"><span class="live-dot-wrap" aria-hidden="true"><span class="live-dot-ping bg-[#22C55E]"></span><span class="live-dot-core bg-[#16A34A]"></span></span>Live</span>`
+                                      : ''
+                                  }
+                                </div>
+                                <span class="text-[11px] font-mono text-[#64748B]">${escapeHtml(za.zone.code)} • ${za.totalOpen > 0 ? `${za.totalOpen} otwartych braków` : '100% brak odchyleń'}</span>
+                              </div>
+                            </div>
+                            <button type="button" data-nav="zone" data-zone="${za.zone.id}" class="btn-action-outline px-2.5 py-1 rounded-lg text-[11px] shrink-0">Strefa →</button>
+                          </div>
+
+                          <div class="flex flex-col sm:flex-row items-center gap-4">
+                            <div class="shrink-0">
+                              ${
+                                ent
+                                  ? ent.renderMultiSegmentDonut({
+                                      donutId: `zone-${za.zone.id}`,
+                                      zoneId: za.zone.id,
+                                      zoneName: za.zone.shortName,
+                                      overallScore: za.overallScore,
+                                      segments: za.segments.map((s) => ({ ...s, segKey: s.deptId, zoneId: za.zone.id, zoneName: za.zone.shortName })),
+                                      size: 148
+                                    })
+                                  : `<span class="font-mono text-xl font-bold">${za.overallScore}%</span>`
+                              }
+                            </div>
+
+                            <div class="flex-1 w-full grid grid-cols-1 gap-1.5">
+                              ${za.segments
+                                .map((seg) => {
+                                  const isCellActive = analyticsFilter.zoneId === za.zone.id && analyticsFilter.deptId === seg.deptId;
+                                  return `
+                                    <button
+                                      type="button"
+                                      data-donut-key="zone-${za.zone.id}"
+                                      data-seg-key="${seg.deptId}"
+                                      data-donut-zone="${za.zone.id}"
+                                      data-donut-zone-name="${escapeHtml(za.zone.shortName)}"
+                                      data-donut-dept-id="${seg.deptId}"
+                                      data-donut-dept-name="${escapeHtml(seg.deptName)}"
+                                      data-donut-short="${escapeHtml(seg.shortName)}"
+                                      data-donut-color="${seg.color}"
+                                      data-donut-score="${seg.score}"
+                                      data-donut-missing="${seg.missingPct}"
+                                      data-donut-open="${seg.openCount}"
+                                      class="w-full px-2.5 py-1.5 rounded-lg border text-left flex items-center justify-between gap-2 text-xs transition-all cursor-pointer hover:border-[#93C5FD]"
+                                      style="background-color:${isCellActive ? seg.softBg : '#F8FAFC'}; border-color:${isCellActive ? seg.color : '#E2E8F0'};"
+                                    >
+                                      <span class="inline-flex items-center gap-1.5 min-w-0 font-semibold text-[#0F172A]">
+                                        <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${seg.color};"></span>
+                                        <span class="truncate">${escapeHtml(seg.shortName)}</span>
+                                      </span>
+                                      <span class="font-mono font-bold shrink-0" style="color:${seg.textColor};">
+                                        ${seg.score}%
+                                        <span class="text-[10px] font-normal ${seg.score === 100 ? 'text-[#15803D]' : 'text-[#64748B]'}">${seg.score === 100 ? '★' : `(${seg.openCount})`}</span>
+                                      </span>
+                                    </button>
+                                  `;
+                                })
+                                .join('')}
+                            </div>
+                          </div>
+                        </article>
+                      `;
+                    })
+                    .join('')}
+                </div>
+              </section>
+            `
+            : ''
+        }
+
+        <!-- WIDOK B: 4 DEPARTMENTS WITH 5 ZONE SEGMENTS DONUT CHARTS -->
+        ${
+          analyticsPerspective === 'both' || analyticsPerspective === 'depts'
+            ? `
+              <section class="space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h2 class="text-sm font-bold uppercase tracking-wider text-[#475569]">Widok B: Działy z podziałem na strefy lotniska</h2>
+                  <div class="flex flex-wrap items-center gap-2 text-[11px]">
+                    <span class="text-[#64748B] font-semibold">Kolory stref:</span>
+                    ${zoneAnalytics
+                      .map((za) => {
+                        const zc = (ZONE_COLORS_PALETTE && ZONE_COLORS_PALETTE[za.zone.id]) || { color: '#60A5FA', softBg: '#EFF6FF', softBorder: '#BFDBFE', textColor: '#1D4ED8' };
+                        return `
+                          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border font-semibold" style="background-color:${zc.softBg}; border-color:${zc.softBorder}; color:${zc.textColor};">
+                            <span class="w-2 h-2 rounded-full" style="background-color:${zc.color};"></span>
+                            ${escapeHtml(za.zone.shortName)}
+                          </span>
+                        `;
+                      })
+                      .join('')}
                   </div>
+                </div>
 
-                  <div class="flex flex-col sm:flex-row items-center gap-4">
-                    <div class="shrink-0">
-                      ${
-                        ent
-                          ? ent.renderMultiSegmentDonut({
-                              zoneId: za.zone.id,
-                              zoneName: za.zone.shortName,
-                              overallScore: za.overallScore,
-                              segments: za.segments,
-                              size: 148
-                            })
-                          : `<span class="font-mono text-xl font-bold">${za.overallScore}%</span>`
-                      }
-                    </div>
-
-                    <div class="flex-1 w-full grid grid-cols-1 gap-1.5">
-                      ${za.segments
-                        .map((seg) => {
-                          const isCellActive = analyticsFilter.zoneId === za.zone.id && analyticsFilter.deptId === seg.deptId;
-                          return `
+                <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                  ${deptAnalytics
+                    .map((da) => {
+                      const isDeptFiltered = analyticsFilter.deptId === da.dept.id;
+                      return `
+                        <article class="exec-card exec-card-hoverable p-5 space-y-4 ${isDeptFiltered ? 'border-[#3B82F6]' : ''}">
+                          <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                              <span
+                                class="w-8 h-8 rounded-lg border flex items-center justify-center shrink-0"
+                                style="background-color:${da.dept.softBg}; border-color:${da.dept.softBorder};"
+                              >
+                                <span class="w-3 h-3 rounded-full" style="background-color:${da.dept.color};"></span>
+                              </span>
+                              <div class="min-w-0">
+                                <h3 class="text-sm font-bold text-[#0F172A] truncate">${escapeHtml(da.dept.name)}</h3>
+                                <span class="text-[11px] font-mono text-[#64748B]">
+                                  Średnia GDN: <strong class="text-[#0F172A]">${da.overallScore}%</strong> • ${da.perfectZones}/5 stref na 100% • ${da.totalOpen} otwartych braków
+                                </span>
+                              </div>
+                            </div>
                             <button
                               type="button"
-                              data-donut-zone="${za.zone.id}"
-                              data-donut-zone-name="${escapeHtml(za.zone.shortName)}"
-                              data-donut-dept-id="${seg.deptId}"
-                              data-donut-dept-name="${escapeHtml(seg.deptName)}"
-                              data-donut-short="${escapeHtml(seg.shortName)}"
-                              data-donut-color="${seg.color}"
-                              data-donut-score="${seg.score}"
-                              data-donut-missing="${seg.missingPct}"
-                              data-donut-open="${seg.openCount}"
-                              class="w-full px-2.5 py-1.5 rounded-lg border text-left flex items-center justify-between gap-2 text-xs transition-all cursor-pointer hover:border-[#93C5FD]"
-                              style="background-color:${isCellActive ? seg.softBg : '#F8FAFC'}; border-color:${isCellActive ? seg.color : '#E2E8F0'};"
+                              data-an-dept="${da.dept.id}"
+                              class="btn-action-outline px-2.5 py-1 rounded-lg text-[11px] shrink-0"
                             >
-                              <span class="inline-flex items-center gap-1.5 min-w-0 font-semibold text-[#0F172A]">
-                                <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${seg.color};"></span>
-                                <span class="truncate">${escapeHtml(seg.shortName)}</span>
-                              </span>
-                              <span class="font-mono font-bold shrink-0" style="color:${seg.textColor};">
-                                ${seg.score}%
-                                <span class="text-[10px] font-normal ${seg.score === 100 ? 'text-[#15803D]' : 'text-[#64748B]'}">${seg.score === 100 ? '★' : `(${seg.openCount})`}</span>
-                              </span>
+                              Filtruj dział
                             </button>
-                          `;
-                        })
-                        .join('')}
-                    </div>
-                  </div>
-                </article>
-              `;
-            })
-            .join('')}
-        </section>
+                          </div>
+
+                          <div class="flex flex-col sm:flex-row items-center gap-4">
+                            <div class="shrink-0">
+                              ${
+                                ent
+                                  ? ent.renderMultiSegmentDonut({
+                                      donutId: `dept-${da.dept.id}`,
+                                      zoneId: da.dept.id,
+                                      zoneName: da.dept.shortName,
+                                      overallScore: da.overallScore,
+                                      segments: da.segments,
+                                      size: 148
+                                    })
+                                  : `<span class="font-mono text-xl font-bold">${da.overallScore}%</span>`
+                              }
+                            </div>
+
+                            <div class="flex-1 w-full grid grid-cols-1 gap-1.5">
+                              ${da.segments
+                                .map((seg) => {
+                                  const isCellActive = analyticsFilter.zoneId === seg.zoneId && analyticsFilter.deptId === da.dept.id;
+                                  return `
+                                    <button
+                                      type="button"
+                                      data-donut-key="dept-${da.dept.id}"
+                                      data-seg-key="${seg.zoneId}"
+                                      data-donut-zone="${seg.zoneId}"
+                                      data-donut-zone-name="${escapeHtml(seg.zoneName)}"
+                                      data-donut-dept-id="${da.dept.id}"
+                                      data-donut-dept-name="${escapeHtml(da.dept.name)}"
+                                      data-donut-short="${escapeHtml(seg.shortName)}"
+                                      data-donut-color="${seg.color}"
+                                      data-donut-score="${seg.score}"
+                                      data-donut-missing="${seg.missingPct}"
+                                      data-donut-open="${seg.openCount}"
+                                      class="w-full px-2.5 py-1.5 rounded-lg border text-left flex items-center justify-between gap-2 text-xs transition-all cursor-pointer hover:border-[#93C5FD]"
+                                      style="background-color:${isCellActive ? seg.softBg : '#F8FAFC'}; border-color:${isCellActive ? seg.color : '#E2E8F0'};"
+                                    >
+                                      <span class="inline-flex items-center gap-1.5 min-w-0 font-semibold text-[#0F172A]">
+                                        <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${seg.color};"></span>
+                                        <span class="truncate">${escapeHtml(seg.zoneName)}</span>
+                                      </span>
+                                      <span class="font-mono font-bold shrink-0" style="color:${seg.textColor};">
+                                        ${seg.score}%
+                                        <span class="text-[10px] font-normal ${seg.score === 100 ? 'text-[#15803D]' : 'text-[#64748B]'}">${seg.score === 100 ? '★' : `(${seg.openCount})`}</span>
+                                      </span>
+                                    </button>
+                                  `;
+                                })
+                                .join('')}
+                            </div>
+                          </div>
+                        </article>
+                      `;
+                    })
+                    .join('')}
+                </div>
+              </section>
+            `
+            : ''
+        }
 
         <!-- FULL AUDIT RESULTS, 100% COMPLIANCE & DEFICIENCY LIST -->
         <section id="analytics-deficiencies-section" class="exec-card p-5 sm:p-6 space-y-4">
@@ -2974,11 +3300,11 @@
       </div>
     `;
 
-    // Wire Donut Hover Pop-out + Dynamic Center + Tooltip + Click Filter
+    // Wire Donut Hover Pop-out + Dynamic Center + Tooltip + Click Filter (works for both View A & View B)
     function setDonutHoverState(el, active) {
-      const zoneId = el.getAttribute('data-donut-zone');
-      const deptId = el.getAttribute('data-donut-dept-id');
-      const svg = container.querySelector(`svg[data-multi-donut="${zoneId}"]`);
+      const donutKey = el.getAttribute('data-donut-key') || `zone-${el.getAttribute('data-donut-zone')}`;
+      const segKey = el.getAttribute('data-seg-key') || el.getAttribute('data-donut-dept-id');
+      const svg = container.querySelector(`svg[data-multi-donut="${donutKey}"]`);
       if (!svg) return;
 
       const centerVal = svg.querySelector('.donut-center-val');
@@ -2999,7 +3325,8 @@
 
       svg.classList.add('has-hover');
       svg.querySelectorAll('.donut-seg').forEach((s) => {
-        s.classList.toggle('is-hovered', s.getAttribute('data-donut-dept-id') === deptId);
+        const sKey = s.getAttribute('data-seg-key') || s.getAttribute('data-donut-dept-id');
+        s.classList.toggle('is-hovered', sKey === segKey);
       });
 
       const score = Number(el.getAttribute('data-donut-score') || 0);
@@ -3017,6 +3344,13 @@
         centerDetail.setAttribute('fill', score === 100 ? '#15803D' : '#DC2626');
       }
     }
+
+    container.querySelectorAll('[data-an-persp]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        analyticsPerspective = btn.getAttribute('data-an-persp') || 'both';
+        renderCompareView(container);
+      });
+    });
 
     container.querySelectorAll('[data-donut-dept-id]').forEach((el) => {
       el.addEventListener('mouseenter', (e) => {

@@ -139,8 +139,9 @@
     `;
   }
 
-  function renderMultiSegmentDonut({ zoneId, zoneName, overallScore, segments, size = 152 }) {
+  function renderMultiSegmentDonut({ donutId, zoneId, zoneName, overallScore, segments, size = 152 }) {
     const segList = Array.isArray(segments) && segments.length ? segments : [];
+    const keyId = donutId || zoneId;
     const strokeW = 16;
     const r = (size - strokeW - 10) / 2;
     const cx = size / 2;
@@ -159,6 +160,9 @@
         const arcLen = +(usableCirc * (weights[idx] / totalWeight)).toFixed(2);
         const offset = +(-accumLen).toFixed(2);
         accumLen += arcLen + gapLen;
+        const segKey = seg.segKey || seg.deptId;
+        const segZoneId = seg.zoneId || zoneId;
+        const segZoneName = seg.zoneName || zoneName;
         return `
           <circle
             cx="${cx}"
@@ -173,8 +177,10 @@
             stroke-dashoffset="${offset}"
             transform="rotate(-90 ${cx} ${cy})"
             class="donut-seg"
-            data-donut-zone="${escapeHtml(zoneId)}"
-            data-donut-zone-name="${escapeHtml(zoneName)}"
+            data-donut-key="${escapeHtml(keyId)}"
+            data-seg-key="${escapeHtml(segKey)}"
+            data-donut-zone="${escapeHtml(segZoneId)}"
+            data-donut-zone-name="${escapeHtml(segZoneName)}"
             data-donut-dept-id="${escapeHtml(seg.deptId)}"
             data-donut-dept-name="${escapeHtml(seg.deptName)}"
             data-donut-short="${escapeHtml(seg.shortName)}"
@@ -194,7 +200,7 @@
         height="${size}"
         viewBox="0 0 ${size} ${size}"
         class="multi-donut-svg shrink-0 overflow-visible select-none"
-        data-multi-donut="${escapeHtml(zoneId)}"
+        data-multi-donut="${escapeHtml(keyId)}"
         data-default-score="${avgPct}%"
         data-default-label="ŚREDNIA"
       >
@@ -226,6 +232,9 @@
         });
         rootEl.querySelectorAll('.bar-animate[data-target-width]').forEach((bar) => {
           bar.style.width = bar.getAttribute('data-target-width');
+        });
+        rootEl.querySelectorAll('.podium-pillar[data-target-height]').forEach((p) => {
+          p.style.height = p.getAttribute('data-target-height');
         });
       });
     });

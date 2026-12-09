@@ -630,6 +630,96 @@ button:disabled {
 }
 
 /* ==========================================================================
+   6C. LEAN & KAIZEN HERO BANNER, 3D ROTATING AIRPLANE, CLOUDS & PODIUM
+   ========================================================================== */
+.hero-kaizen-banner {
+  background: linear-gradient(135deg, #FFFFFF 0%, #F0F9FF 58%, #E0F2FE 100%);
+  border: 1px solid #DBEAFE;
+  border-radius: 16px;
+  position: relative;
+  overflow: hidden;
+}
+
+@keyframes cloudDriftA {
+  from {
+    transform: translate3d(-12px, 0, 0);
+  }
+  to {
+    transform: translate3d(22px, -6px, 0);
+  }
+}
+
+@keyframes cloudDriftB {
+  from {
+    transform: translate3d(16px, 4px, 0);
+  }
+  to {
+    transform: translate3d(-20px, -4px, 0);
+  }
+}
+
+.kaizen-cloud {
+  position: absolute;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.kaizen-cloud-a {
+  animation: cloudDriftA 22s ease-in-out infinite alternate;
+}
+
+.kaizen-cloud-b {
+  animation: cloudDriftB 28s ease-in-out infinite alternate;
+}
+
+.plane-3d-stage {
+  perspective: 720px;
+  cursor: pointer;
+}
+
+@keyframes planeSpin3D {
+  0% {
+    transform: rotateY(0deg) rotateX(6deg);
+  }
+  50% {
+    transform: rotateY(180deg) rotateX(-6deg);
+  }
+  100% {
+    transform: rotateY(360deg) rotateX(6deg);
+  }
+}
+
+.plane-3d-badge {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  background-color: #60A5FA;
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-style: preserve-3d;
+  animation: planeSpin3D 7.5s linear infinite;
+  box-shadow: 0 10px 24px -8px rgba(59, 130, 246, 0.42);
+  transition: box-shadow 0.2s ease;
+}
+
+.plane-3d-stage:hover .plane-3d-badge {
+  animation-duration: 2.2s;
+  box-shadow: 0 12px 26px -6px rgba(59, 130, 246, 0.55);
+}
+
+.plane-3d-stage.is-paused .plane-3d-badge {
+  animation-play-state: paused;
+}
+
+.podium-pillar {
+  transition: height 0.72s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.18s ease,
+    border-color 0.18s ease;
+}
+
+/* ==========================================================================
    7. ONE-PAGER PDF & PRINT MEDIA RULES (ZERO TOP GAP)
    ========================================================================== */
 @page {

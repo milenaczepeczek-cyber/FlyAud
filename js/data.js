@@ -63,6 +63,33 @@
 
   const CORE_ANALYTICS_ZONE_IDS = ['kissfly', 'security', 'gates', 'bhs', 'landside'];
 
+  const ZONE_COLORS_PALETTE = {
+    kissfly: { color: '#3B82F6', softBg: '#EFF6FF', softBorder: '#BFDBFE', textColor: '#1D4ED8' },
+    security: { color: '#0EA5E9', softBg: '#F0F9FF', softBorder: '#BAE6FD', textColor: '#0369A1' },
+    gates: { color: '#10B981', softBg: '#ECFDF5', softBorder: '#A7F3D0', textColor: '#047857' },
+    bhs: { color: '#F59E0B', softBg: '#FFFBEB', softBorder: '#FDE68A', textColor: '#B45309' },
+    landside: { color: '#8B5CF6', softBg: '#F5F3FF', softBorder: '#DDD6FE', textColor: '#6D28D9' }
+  };
+
+  const KAIZEN_QUOTES = [
+    {
+      quote: 'Kaizen to małe kroki każdego dnia — najlepsze pomysły rodzą się na stanowisku pracy (Gemba), dzięki ludziom, którzy znają ten proces najlepiej.',
+      author: 'Kultura Gemba & Kaizen • GDN'
+    },
+    {
+      quote: 'Audyt nie służy do szukania winnych, lecz do budowania bezpiecznego środowiska, wspólnego szacunku i doceniania 100% utrzymanych standardów.',
+      author: 'Respect for People • Lean Management'
+    },
+    {
+      quote: 'Widoczny standard 5S to ulga w codziennej pracy zespołu — mniej szukania, mniej stresu i więcej czasu na bezpieczną obsługę pasażerów.',
+      author: 'Standaryzacja 5S • Port Lotniczy Gdańsk'
+    },
+    {
+      quote: 'Każde 100% zgodności to powód do uznania dla zmiany — utrwalajmy dobre praktyki tak samo konsekwentnie, jak usuwamy odchylenia.',
+      author: 'Ciągłe Doskonalenie • FlyAu Lean'
+    }
+  ];
+
   function resolveTemplateForZoneAndDept(zoneId, deptId, templates) {
     const list = Array.isArray(templates) ? templates : getDefaultTemplates();
     if (deptId === 'lean') {
@@ -1579,6 +1606,8 @@
     AUDIT_TYPES,
     DEPARTMENTS_PALETTE,
     CORE_ANALYTICS_ZONE_IDS,
+    ZONE_COLORS_PALETTE,
+    KAIZEN_QUOTES,
     FIVE_S_PILLARS,
     DEFAULT_ICON,
     QR_ZONES_CATALOG,
