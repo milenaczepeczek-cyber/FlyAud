@@ -102,53 +102,55 @@
       radius: 23,
       labelPos: [-27.8, 3.6, -9.2]
     },
-    // POZIOM 1 — Pirs Pasażerski, Bramki & Samoloty (Airside)
+    // POZIOM 1 — Piętro 1: Pirs Pasażerski, Bramki & Samoloty (elevated at LEVEL1_Y = 3.8)
     {
       zoneId: 'gates',
       floorGroup: 'level1',
-      title: '9. Gates (Główna Aleja Pirsu Odlotów & Poczekalnie)',
+      title: '9. Gates (Piętro 1 — Główna Aleja Pirsu Odlotów & Poczekalnie)',
       shortLabel: '9. Gates',
-      focus: [-13.4, 1.3, -5.6],
-      radius: 20,
-      labelPos: [-13.4, 3.0, -5.6]
+      focus: [-13.4, 4.9, -5.6],
+      radius: 21,
+      labelPos: [-13.4, 6.7, -5.6]
     },
     {
       zoneId: 'schengen',
       floorGroup: 'level1',
-      title: '10. Schengen (Bramki Odlotów G11–G24 & Rękawy PBB)',
+      title: '10. Schengen (Piętro 1 — Bramki G11–G24 & Rękawy PBB)',
       shortLabel: '10. Schengen (G11–G24)',
-      focus: [-1.4, 1.4, -7.8],
-      radius: 24,
-      labelPos: [-1.4, 3.2, -7.8]
+      focus: [-1.4, 5.0, -7.8],
+      radius: 25,
+      labelPos: [-1.4, 6.9, -7.8]
     },
     {
       zoneId: 'border_control',
       floorGroup: 'level1',
-      title: '11. Border Control (Kontrola Graniczna & Paszportowa)',
+      title: '11. Border Control (Piętro 1 — Kontrola Graniczna & Paszportowa)',
       shortLabel: '11. Border Control',
-      focus: [9.4, 1.4, -6.4],
-      radius: 17,
-      labelPos: [9.4, 3.1, -6.4]
+      focus: [9.4, 5.0, -6.4],
+      radius: 18,
+      labelPos: [9.4, 6.8, -6.4]
     },
     {
       zoneId: 'non_schengen',
       floorGroup: 'level1',
-      title: '12. Non-Schengen (Bramki G25–G32 & Pirs Wschodni)',
+      title: '12. Non-Schengen (Piętro 1 — Bramki G25–G32 & Pirs Wschodni)',
       shortLabel: '12. Non-Schengen (G25–G32)',
-      focus: [18.0, 1.4, -7.4],
-      radius: 21,
-      labelPos: [18.0, 3.2, -7.4]
+      focus: [18.0, 5.0, -7.4],
+      radius: 22,
+      labelPos: [18.0, 6.9, -7.4]
     },
     {
       zoneId: 'bus_gates',
       floorGroup: 'level1',
-      title: '13. Bus Gates & Płyta Airside (Bramki Autobusowe)',
+      title: '13. Bus Gates & Płyta Airside (Piętro 1 → Zejście COBUS)',
       shortLabel: '13. Bus Gates & Airside',
-      focus: [28.0, 1.3, -8.5],
-      radius: 22,
-      labelPos: [28.0, 3.1, -8.5]
+      focus: [28.0, 3.0, -8.5],
+      radius: 23,
+      labelPos: [28.0, 6.4, -8.5]
     }
   ];
+
+  const LEVEL1_Y = 3.8;
 
   function createMaquette(options) {
     const THREE = window.THREE;
@@ -157,6 +159,7 @@
     const {
       viewportEl,
       initialLevel = 'all',
+      initialCleanMode = true,
       initialSelectedZoneId = 'security',
       getStatusForZone,
       onSelectZone
@@ -613,46 +616,69 @@
     level0Group.add(mroGrp);
 
     // =========================================================================
-    // POZIOM 1: PIRS ODLOTÓW & PŁYTA AIRSIDE (5 OBSZARÓW)
+    // POZIOM 1 (PIĘTRO 1 ELEVATED AT LEVEL1_Y = 3.8): PIRS & PŁYTA AIRSIDE
     // =========================================================================
+    const level1Deck = new THREE.Group();
+    level1Deck.position.y = LEVEL1_Y;
+    level1Group.add(level1Deck);
 
-    // 9. GATES (Main Departure Concourse & Lounges x = -13.4, z = -5.6)
+    // Structural White Support Columns + Underside Mezzanine Beam Slab
+    addBoxWithEdges(level1Group, 49.0, 0.24, 9.4, 5.2, LEVEL1_Y + 0.12, -7.0, 0xe2e8f0, 0x94a3b8, 0.92, true);
+    [-18.0, -11.0, -4.0, 3.0, 10.0, 17.0, 24.5].forEach((cx) => {
+      addBoxWithEdges(level1Group, 0.48, LEVEL1_Y - 0.15, 0.48, cx, (LEVEL1_Y + 0.15) / 2, -4.2, 0xffffff, 0x94a3b8, 1, true);
+      addBoxWithEdges(level1Group, 0.48, LEVEL1_Y - 0.15, 0.48, cx, (LEVEL1_Y + 0.15) / 2, -10.2, 0xffffff, 0x94a3b8, 1, true);
+    });
+
+    // Glass-Sided Escalator & Staircase Core rising from Poziom 0 (Security) up to Piętro 1 (Schengen/Gates)
+    const escCore = new THREE.Group();
+    const escRamp = addBoxWithEdges(escCore, 2.8, 0.45, 5.2, -5.2, 2.15, -1.6, 0xbae6fd, 0x2563eb, 0.72, false);
+    escRamp.mesh.rotation.x = -0.58;
+    const escStairs = addBoxWithEdges(escCore, 2.4, 0.24, 4.9, -5.2, 2.02, -1.6, 0xffffff, 0x475569, 1, true);
+    escStairs.mesh.rotation.x = -0.58;
+    tagGroupInteractive(escCore, 'gates');
+    level1Group.add(escCore);
+
+    // 9. GATES (Piętro 1 Main Departure Concourse & Lounges x = -13.4, z = -5.6)
     const mGates = ZONES_3D.find((z) => z.zoneId === 'gates');
-    registerInteractivePad(level1Group, mGates, 12.0, 0.18, 7.6, -13.4, 0.38, -5.6, 0xeff6ff);
+    registerInteractivePad(level1Deck, mGates, 12.0, 0.18, 7.6, -13.4, 0.38, -5.6, 0xeff6ff);
     const gatGrp = new THREE.Group();
     addCutawayWalls(gatGrp, -13.4, -5.6, 12.0, 7.6, 1.6, 0xffffff, ['n', 'e']);
     [-16.4, -12.6, -9.2].forEach((gx) => {
       buildSeatRow3D(gatGrp, gx, -4.6, 4, 0x93c5fd, 0x2563eb);
       buildSeatRow3D(gatGrp, gx, -6.2, 4, 0x93c5fd, 0x2563eb);
     });
-    // Central FIDS Totem + Gate Info Desk
     addBoxWithEdges(gatGrp, 1.1, 1.5, 0.35, -13.4, 1.15, -7.8, 0x0f172a, 0x3b82f6);
     addBoxWithEdges(gatGrp, 2.4, 0.7, 0.85, -17.0, 0.76, -8.2, 0xffffff, 0x3b82f6);
     tagGroupInteractive(gatGrp, 'gates');
-    level1Group.add(gatGrp);
+    level1Deck.add(gatGrp);
 
-    // 10. SCHENGEN (Gates G11-G24 + 3 Boarding Bridges & Airliners x = -1.4, z = -7.8)
+    // 10. SCHENGEN (Piętro 1 Gates G11-G24 + Sloped PBB Jetbridges down to Ground Apron Aircraft)
     const mSch = ZONES_3D.find((z) => z.zoneId === 'schengen');
-    registerInteractivePad(level1Group, mSch, 13.8, 0.18, 8.2, -1.4, 0.38, -7.8, 0xe0f2fe);
+    registerInteractivePad(level1Deck, mSch, 13.8, 0.18, 8.2, -1.4, 0.38, -7.8, 0xe0f2fe);
     const schGrp = new THREE.Group();
     addCutawayWalls(schGrp, -1.4, -7.8, 13.8, 8.2, 1.6, 0xffffff, ['n', 'w', 'e']);
     [-5.8, -1.4, 3.0].forEach((gx) => {
-      // Gate boarding podium + waiting chairs
       addBoxWithEdges(schGrp, 1.8, 0.72, 0.9, gx, 0.78, -10.2, 0xffffff, 0x2563eb);
       buildSeatRow3D(schGrp, gx, -6.6, 4, 0x93c5fd, 0x2563eb);
-      // Jetbridge portal + PBB corridor + Docked Aircraft
-      addBoxWithEdges(schGrp, 0.92, 0.95, 3.8, gx, 1.18, -13.6, 0xdbeafe, 0x3b82f6, 0.78);
-      buildAircraft3D(schGrp, gx - 0.5, 0.35, -17.6, 0.36, 'schengen', 0.94);
     });
     tagGroupInteractive(schGrp, 'schengen');
-    level1Group.add(schGrp);
+    level1Deck.add(schGrp);
 
-    // 11. BORDER CONTROL (Passport Control Partition Hall x = +9.4, z = -6.4)
+    // Sloped PBB Jetbridges & Parked Airliners at Ground Apron (connecting Piętro 1 -> Plane Doors)
+    const schApronGrp = new THREE.Group();
+    [-5.8, -1.4, 3.0].forEach((gx) => {
+      const pbb = addBoxWithEdges(schApronGrp, 0.95, 0.95, 4.9, gx, 3.05, -13.7, 0xdbeafe, 0x3b82f6, 0.82, true);
+      pbb.mesh.rotation.x = 0.48;
+      buildAircraft3D(schApronGrp, gx - 0.5, 0.35, -18.0, 0.36, 'schengen', 0.94);
+    });
+    tagGroupInteractive(schApronGrp, 'schengen');
+    level1Group.add(schApronGrp);
+
+    // 11. BORDER CONTROL (Piętro 1 Passport Control Partition Hall x = +9.4, z = -6.4)
     const mBrd = ZONES_3D.find((z) => z.zoneId === 'border_control');
-    registerInteractivePad(level1Group, mBrd, 6.2, 0.18, 7.6, 9.4, 0.38, -6.4, 0xfef3c7);
+    registerInteractivePad(level1Deck, mBrd, 6.2, 0.18, 7.6, 9.4, 0.38, -6.4, 0xfef3c7);
     const brdGrp = new THREE.Group();
     addCutawayWalls(brdGrp, 9.4, -6.4, 6.2, 7.6, 1.65, 0xffffff, ['w', 'e']);
-    // 4 Passport Control Booths + 2 ABC Biometric e-Gates
     [-8.6, -6.9, -5.2, -3.7].forEach((bz) => {
       addBoxWithEdges(brdGrp, 1.4, 1.18, 0.88, 8.8, 1.0, bz, 0xffffff, 0xd97706);
       addBoxWithEdges(brdGrp, 1.42, 0.25, 0.9, 8.8, 1.5, bz, 0x60a5fa, 0x2563eb);
@@ -661,54 +687,65 @@
       addBoxWithEdges(brdGrp, 1.1, 0.95, 0.42, 11.2, 0.9, ez, 0xbae6fd, 0x0284c7);
     });
     tagGroupInteractive(brdGrp, 'border_control');
-    level1Group.add(brdGrp);
+    level1Deck.add(brdGrp);
 
-    // 12. NON-SCHENGEN (Eastern Pier G25-G32 + Aircraft x = +18.0, z = -7.4)
+    // 12. NON-SCHENGEN (Piętro 1 Eastern Pier G25-G32 + Sloped Jetbridge & Aircraft)
     const mNon = ZONES_3D.find((z) => z.zoneId === 'non_schengen');
-    registerInteractivePad(level1Group, mNon, 9.8, 0.18, 8.2, 18.0, 0.38, -7.4, 0xecfeff);
+    registerInteractivePad(level1Deck, mNon, 9.8, 0.18, 8.2, 18.0, 0.38, -7.4, 0xecfeff);
     const nonGrp = new THREE.Group();
     addCutawayWalls(nonGrp, 18.0, -7.4, 9.8, 8.2, 1.6, 0xffffff, ['n', 'w']);
     [15.4, 20.2].forEach((gx) => {
       addBoxWithEdges(nonGrp, 1.8, 0.72, 0.9, gx, 0.78, -9.8, 0xffffff, 0x0891b2);
       buildSeatRow3D(nonGrp, gx, -6.2, 4, 0xa5f3fc, 0x0891b2);
     });
-    // Jetbridge + Non-Schengen Aircraft
-    addBoxWithEdges(nonGrp, 0.92, 0.95, 3.8, 17.6, 1.18, -13.4, 0xecfeff, 0x0891b2, 0.78);
-    buildAircraft3D(nonGrp, 17.0, 0.35, -17.4, 0.34, 'non_schengen', 0.96);
     tagGroupInteractive(nonGrp, 'non_schengen');
-    level1Group.add(nonGrp);
+    level1Deck.add(nonGrp);
 
-    // 13. BUS GATES & PŁYTA AIRSIDE (Ground Boarding Gates + Apron Bus COBUS x = +28.0, z = -8.5)
+    const nonApronGrp = new THREE.Group();
+    const nonPbb = addBoxWithEdges(nonApronGrp, 0.95, 0.95, 4.9, 17.6, 3.05, -13.6, 0xecfeff, 0x0891b2, 0.82, true);
+    nonPbb.mesh.rotation.x = 0.48;
+    buildAircraft3D(nonApronGrp, 17.0, 0.35, -17.9, 0.34, 'non_schengen', 0.96);
+    tagGroupInteractive(nonApronGrp, 'non_schengen');
+    level1Group.add(nonApronGrp);
+
+    // 13. BUS GATES & PŁYTA AIRSIDE (Piętro 1 Gate Room + Descent Ramp down to Ground COBUS & Apron)
     const mBus = ZONES_3D.find((z) => z.zoneId === 'bus_gates');
-    registerInteractivePad(level1Group, mBus, 9.4, 0.16, 10.2, 28.0, 0.36, -8.5, 0xf5f3ff);
+    // Upper boarding lounge at Piętro 1
+    const busUpper = new THREE.Group();
+    addBoxWithEdges(busUpper, 5.4, 0.18, 5.2, 26.2, 0.38, -5.8, 0xf5f3ff, 0x6d28d9, 0.96, true);
+    addCutawayWalls(busUpper, 26.2, -5.8, 5.4, 5.2, 1.55, 0xffffff, ['n']);
+    addBoxWithEdges(busUpper, 2.4, 0.7, 0.85, 26.2, 0.76, -6.8, 0xffffff, 0x6d28d9);
+    tagGroupInteractive(busUpper, 'bus_gates');
+    level1Deck.add(busUpper);
+
+    // Ground Apron interactive pad + Stair descent + COBUS shuttle + Remote aircraft
+    registerInteractivePad(level1Group, mBus, 9.6, 0.16, 10.6, 28.0, 0.36, -11.5, 0xf5f3ff);
     const busApronGrp = new THREE.Group();
-    addCutawayWalls(busApronGrp, 26.2, -5.8, 4.8, 4.4, 1.55, 0xffffff, ['n']);
-    // Apron Bus Gate desks + Yellow safety pedestrian lane markings
-    addBoxWithEdges(busApronGrp, 2.4, 0.7, 0.85, 26.2, 0.76, -6.8, 0xffffff, 0x6d28d9);
-    addBoxWithEdges(busApronGrp, 1.4, 0.04, 4.5, 26.4, 0.46, -10.5, 0xfde047, null, 1, false);
-    // Iconic COBUS Apron Shuttle Bus
-    addBoxWithEdges(busApronGrp, 4.2, 1.15, 1.45, 28.2, 1.0, -11.4, 0xffffff, 0x3b82f6);
-    addBoxWithEdges(busApronGrp, 4.22, 0.3, 1.48, 28.2, 1.42, -11.4, 0x60a5fa, 0x1d4ed8);
-    // Remote Stand Aircraft on Eastern Apron
-    buildAircraft3D(busApronGrp, 29.2, 0.35, -17.2, -0.35, 'bus_gates', 0.88);
+    const busStairs = addBoxWithEdges(busApronGrp, 1.4, 0.32, 4.6, 26.2, 2.15, -9.2, 0xdbeafe, 0x6d28d9, 0.75, true);
+    busStairs.mesh.rotation.x = 0.65;
+    addBoxWithEdges(busApronGrp, 1.4, 0.04, 4.2, 26.4, 0.46, -11.8, 0xfde047, null, 1, false);
+    addBoxWithEdges(busApronGrp, 4.2, 1.15, 1.45, 28.6, 1.0, -12.6, 0xffffff, 0x3b82f6);
+    addBoxWithEdges(busApronGrp, 4.22, 0.3, 1.48, 28.6, 1.42, -12.6, 0x60a5fa, 0x1d4ed8);
+    buildAircraft3D(busApronGrp, 29.5, 0.35, -18.2, -0.35, 'bus_gates', 0.88);
     tagGroupInteractive(busApronGrp, 'bus_gates');
     level1Group.add(busApronGrp);
 
     // =========================================================================
-    // CAMERA STATE (WIDER CAMPUS FRAMING FOR ALL 13 ZONES)
+    // CAMERA STATE (FRAMING TWO-STORY TERMINAL CAMPUS)
     // =========================================================================
     const camState = {
       theta: 0.56,
-      phi: 0.9,
-      radius: 56,
-      target: new THREE.Vector3(0, 0.9, -0.6),
+      phi: 0.96,
+      radius: 58,
+      target: new THREE.Vector3(0, 2.0, -0.6),
       goalTheta: 0.56,
-      goalPhi: 0.9,
-      goalRadius: 56,
-      goalTarget: new THREE.Vector3(0, 0.9, -0.6)
+      goalPhi: 0.96,
+      goalRadius: 58,
+      goalTarget: new THREE.Vector3(0, 2.0, -0.6)
     };
 
     let currentLevel = initialLevel;
+    let cleanMode = Boolean(initialCleanMode);
     let selectedZoneId = initialSelectedZoneId;
     let hoveredZoneId = null;
     let currentFilter = 'all';
@@ -729,6 +766,8 @@
       currentFilter = filterMode || 'all';
       applyLevelVisibility();
 
+      labelsLayer.style.display = cleanMode ? 'none' : '';
+
       zoneEntries.forEach((entry, zId) => {
         const meta = entry.meta;
         const st = zoneStatusCache[zId] || { openCnt: 0, criticalCnt: 0, score: 100 };
@@ -741,26 +780,37 @@
           (currentLevel === 'level1' && meta.floorGroup !== 'level1');
 
         const filterDimmed =
-          (currentFilter === 'issues' && !hasIssues) ||
-          (currentFilter === 'clean' && hasIssues);
+          !cleanMode &&
+          ((currentFilter === 'issues' && !hasIssues) ||
+          (currentFilter === 'clean' && hasIssues));
 
         const isDimmed = levelMismatch || filterDimmed;
 
         let targetColorHex = entry.baseColor;
         let edgeHex = 0x94a3b8;
 
-        if (isSelected) {
-          targetColorHex = 0xbfdbfe;
-          edgeHex = 0x2563eb;
-        } else if (st.criticalCnt > 0 || st.openCnt >= 3) {
-          targetColorHex = 0xfecaca;
-          edgeHex = 0xef4444;
-        } else if (st.openCnt > 0) {
-          targetColorHex = 0xfef3c7;
-          edgeHex = 0xf59e0b;
+        if (cleanMode) {
+          if (isSelected) {
+            targetColorHex = 0xbfdbfe;
+            edgeHex = 0x2563eb;
+          } else {
+            targetColorHex = isHovered ? 0xdbeafe : entry.baseColor;
+            edgeHex = isHovered ? 0x60a5fa : 0x94a3b8;
+          }
         } else {
-          targetColorHex = isHovered ? 0xdbeafe : entry.baseColor;
-          edgeHex = isHovered ? 0x3b82f6 : 0x10b981;
+          if (isSelected) {
+            targetColorHex = 0xbfdbfe;
+            edgeHex = 0x2563eb;
+          } else if (st.criticalCnt > 0 || st.openCnt >= 3) {
+            targetColorHex = 0xfecaca;
+            edgeHex = 0xef4444;
+          } else if (st.openCnt > 0) {
+            targetColorHex = 0xfef3c7;
+            edgeHex = 0xf59e0b;
+          } else {
+            targetColorHex = isHovered ? 0xdbeafe : entry.baseColor;
+            edgeHex = isHovered ? 0x3b82f6 : 0x10b981;
+          }
         }
 
         entry.padMat.color.setHex(targetColorHex);
@@ -769,7 +819,7 @@
 
         const lbl = labelDomMap.get(zId);
         if (lbl) {
-          lbl.style.display = levelMismatch ? 'none' : 'inline-flex';
+          lbl.style.display = cleanMode || levelMismatch ? 'none' : 'inline-flex';
           lbl.classList.toggle('is-selected', isSelected);
           lbl.classList.toggle('is-dimmed', !levelMismatch && filterDimmed);
 
@@ -849,8 +899,8 @@
           fromTarget: camState.goalTarget.clone(),
           toTheta: 0,
           toPhi: 0.24,
-          toRadius: 58,
-          toTarget: new THREE.Vector3(0, 0.9, -0.6)
+          toRadius: 60,
+          toTarget: new THREE.Vector3(0, 2.0, -0.6)
         };
       } else {
         flyAnim = {
@@ -861,9 +911,9 @@
           fromRadius: camState.goalRadius,
           fromTarget: camState.goalTarget.clone(),
           toTheta: 0.56,
-          toPhi: 0.9,
-          toRadius: 56,
-          toTarget: new THREE.Vector3(0, 0.9, -0.6)
+          toPhi: 0.96,
+          toRadius: 58,
+          toTarget: new THREE.Vector3(0, 2.0, -0.6)
         };
       }
     }
@@ -883,14 +933,22 @@
 
     function showHoverTooltip(e, zoneMeta) {
       const st = (zoneStatusCache && zoneStatusCache[zoneMeta.zoneId]) || { openCnt: 0, score: 100 };
-      tooltipEl.innerHTML = `
-        <div class="text-xs font-bold text-[#0F172A]">${escapeHtml(zoneMeta.title)}</div>
-        <div class="text-[11px] text-[#475569] mt-0.5">
-          Zgodność: <strong class="font-mono text-[#0F172A]">${st.score}%</strong> •
-          Otwarte niezg.: <strong class="font-mono ${st.openCnt > 0 ? 'text-[#DC2626]' : 'text-[#059669]'}">${st.openCnt}</strong>
-        </div>
-        <div class="text-[10px] text-[#3B82F6] mt-0.5 font-semibold">Kliknij, aby przybliżyć i otworzyć szczegóły</div>
-      `;
+      const floorBadge = zoneMeta.floorGroup === 'level1' ? 'Piętro 1 (Airside)' : 'Poziom 0 (Hala / Tech)';
+      tooltipEl.innerHTML = cleanMode
+        ? `
+          <div class="text-[10px] font-mono font-bold uppercase text-[#3B82F6]">${floorBadge}</div>
+          <div class="text-xs font-bold text-[#0F172A]">${escapeHtml(zoneMeta.title)}</div>
+          <div class="text-[10px] text-[#64748B] mt-0.5 font-medium">Kliknij, aby przybliżyć kamerę</div>
+        `
+        : `
+          <div class="text-[10px] font-mono font-bold uppercase text-[#3B82F6]">${floorBadge}</div>
+          <div class="text-xs font-bold text-[#0F172A]">${escapeHtml(zoneMeta.title)}</div>
+          <div class="text-[11px] text-[#475569] mt-0.5">
+            Zgodność: <strong class="font-mono text-[#0F172A]">${st.score}%</strong> •
+            Otwarte niezg.: <strong class="font-mono ${st.openCnt > 0 ? 'text-[#DC2626]' : 'text-[#059669]'}">${st.openCnt}</strong>
+          </div>
+          <div class="text-[10px] text-[#3B82F6] mt-0.5 font-semibold">Kliknij, aby przybliżyć i otworzyć szczegóły</div>
+        `;
       tooltipEl.style.left = `${Math.min(window.innerWidth - 260, e.clientX + 14)}px`;
       tooltipEl.style.top = `${Math.max(10, e.clientY - 12)}px`;
       tooltipEl.classList.remove('hidden');
@@ -1157,12 +1215,16 @@
         currentLevel = nextLevel || 'all';
         updateVisualMaterials(zoneStatusCache, currentFilter);
         if (currentLevel === 'level0') {
-          flyToTarget(0, 1.0, 4.2, 0.9, 46);
+          flyToTarget(0, 1.0, 4.6, 0.9, 46);
         } else if (currentLevel === 'level1') {
-          flyToTarget(6, 1.3, -9.5, 0.88, 44);
+          flyToTarget(5, 4.2, -9.0, 0.92, 42);
         } else {
           resetCamera('iso');
         }
+      },
+      setCleanMode(nextClean) {
+        cleanMode = Boolean(nextClean);
+        updateVisualMaterials(zoneStatusCache, currentFilter);
       },
       selectZone,
       resize: handleResize,
