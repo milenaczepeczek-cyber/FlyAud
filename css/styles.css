@@ -117,6 +117,51 @@ h4 {
   color: #3B82F6;
 }
 
+/* Hover-Expand Sidebar Submenus (Strefy & Działy) */
+.sidebar-hover-group .sidebar-submenu {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: max-height 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, margin-top 0.2s ease;
+}
+
+.sidebar-hover-group:hover .sidebar-submenu,
+.sidebar-hover-group:focus-within .sidebar-submenu,
+.sidebar-hover-group.is-open .sidebar-submenu {
+  max-height: 560px;
+  opacity: 1;
+  margin-top: 4px;
+}
+
+.sidebar-hover-group .sidebar-chevron {
+  transition: transform 0.2s ease;
+}
+
+.sidebar-hover-group:hover .sidebar-chevron,
+.sidebar-hover-group:focus-within .sidebar-chevron,
+.sidebar-hover-group.is-open .sidebar-chevron {
+  transform: rotate(90deg);
+}
+
+.sidebar-subitem {
+  color: #475569;
+  font-weight: 500;
+  border-radius: 8px;
+  transition: background-color 0.14s ease, color 0.14s ease;
+  cursor: pointer;
+}
+
+.sidebar-subitem:hover {
+  background-color: #F1F5F9;
+  color: #0F172A;
+}
+
+.sidebar-subitem.active {
+  background-color: #EFF6FF;
+  color: #2563EB;
+  font-weight: 600;
+}
+
 /* Flat Baby Blue Logo Badge (White Airplane on Solid #60A5FA) */
 .logo-baby-blue {
   background-color: #60A5FA;

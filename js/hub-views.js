@@ -301,10 +301,10 @@
           <div>
             <span class="text-[11px] font-mono uppercase tracking-[0.14em] text-[#3B82F6] font-semibold">Widok Strefy • Port Lotniczy Gdańsk (GDN)</span>
             <h1 class="text-2xl sm:text-[26px] font-bold tracking-tight text-[#0F172A] mt-0.5">
-              Strefy Lotniska
+              ${escapeHtml(zone.name)}
             </h1>
             <p class="text-sm text-[#64748B] mt-0.5">
-              Wybierz jedną strefę powyżej, aby przejrzeć jej wyniki działów oraz pełny wykaz 100% standardów i braków.
+              Wybierz inną strefę, najeżdżając na zakładkę „Strefy” w panelu po lewej.
             </p>
           </div>
           <div class="flex items-center gap-2 shrink-0">
@@ -313,33 +313,6 @@
             </button>
           </div>
         </section>
-
-        <!-- Scrollable Zone Pills Bar -->
-        <div class="overflow-x-auto pb-1">
-          <div class="inline-flex items-center gap-2 min-w-full">
-            ${orderedZoneAnalytics
-              .map((za) => {
-                const isActive = za.zone.id === zone.id;
-                return `
-                  <button
-                    type="button"
-                    data-hub-select-zone="${za.zone.id}"
-                    class="px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-colors cursor-pointer ${
-                      isActive
-                        ? 'bg-[#EFF6FF] border-[#60A5FA] text-[#1D4ED8]'
-                        : 'bg-white border-[#E2E8F0] text-[#475569] hover:border-[#93C5FD] hover:text-[#0F172A]'
-                    }"
-                  >
-                    <span>${escapeHtml(za.zone.shortName)}</span>
-                    <span class="font-mono text-[11px] px-1.5 py-0.5 rounded-full ${
-                      isActive ? 'bg-[#DBEAFE] text-[#1D4ED8]' : 'bg-[#F1F5F9] text-[#475569]'
-                    }">${za.overallScore}%</span>
-                  </button>
-                `;
-              })
-              .join('')}
-          </div>
-        </div>
 
         <!-- SINGLE SELECTED ZONE MAIN CARD -->
         <section class="exec-card p-6 space-y-6">
@@ -469,14 +442,6 @@
       </div>
     `;
 
-    container.querySelectorAll('[data-hub-select-zone]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        ctx.setSelectedZonesHubId(btn.getAttribute('data-hub-select-zone'));
-        zoneHubFilter = { status: 'all', deptId: 'all' };
-        renderZonesHubView(container, ctx);
-      });
-    });
-
     container.querySelectorAll('[data-zh-status]').forEach((btn) => {
       btn.addEventListener('click', () => {
         zoneHubFilter.status = btn.getAttribute('data-zh-status') || 'all';
@@ -597,41 +562,18 @@
         <!-- Header -->
         <section class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <span class="text-[11px] font-mono uppercase tracking-[0.14em] text-[#3B82F6] font-semibold">Profile Działów • Port Lotniczy Gdańsk (GDN)</span>
+            <span class="text-[11px] font-mono uppercase tracking-[0.14em] text-[#3B82F6] font-semibold">Profil Działu • Port Lotniczy Gdańsk (GDN)</span>
             <h1 class="text-2xl sm:text-[26px] font-bold tracking-tight text-[#0F172A] mt-0.5">
-              Działy Audytowe
+              ${escapeHtml(dept.name)}
             </h1>
             <p class="text-sm text-[#64748B] mt-0.5">
-              Wybierz dział z kolorowego paska, aby otworzyć jego wizytówkę, zespół, standardy SOP, tablicę Kaizen i zadania.
+              Wybierz inny dział, najeżdżając na zakładkę „Działy” w panelu po lewej.
             </p>
           </div>
           <button type="button" id="dh-open-auth-btn" class="btn-action-outline px-3.5 py-2 rounded-xl text-xs shrink-0">
             ${curUser ? `Profil: ${escapeHtml(curUser.fullName)}` : '👤 Dołącz do działu'}
           </button>
         </section>
-
-        <!-- Scrollable Colored Department Tabs -->
-        <div class="overflow-x-auto pb-1">
-          <div class="inline-flex items-center gap-2 min-w-full">
-            ${DEPARTMENTS_PALETTE.map((d) => {
-              const isSelected = d.id === dept.id;
-              const da = deptAnalytics.find((x) => x.dept.id === d.id);
-              const avg = da ? da.overallScore : 100;
-              return `
-                <button
-                  type="button"
-                  data-hub-select-dept="${d.id}"
-                  class="px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-all cursor-pointer"
-                  style="background-color:${isSelected ? d.softBg : '#FFFFFF'}; border-color:${isSelected ? d.color : '#E2E8F0'}; color:${isSelected ? d.textColor : '#475569'};"
-                >
-                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${d.color};"></span>
-                  <span>${escapeHtml(d.shortName)}</span>
-                  <span class="font-mono text-[11px] font-bold">${avg}%</span>
-                </button>
-              `;
-            }).join('')}
-          </div>
-        </div>
 
         <!-- 1. WIZYTÓWKA DZIAŁU + WIELOKOLOROWY DONUT WG STREF -->
         <section class="exec-card p-6 space-y-6">
@@ -924,15 +866,6 @@
         </section>
       </div>
     `;
-
-    container.querySelectorAll('[data-hub-select-dept]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        ctx.setSelectedDeptsHubId(btn.getAttribute('data-hub-select-dept'));
-        deptHubFilter = { status: 'all', zoneId: 'all' };
-        kaizenFormOpen = false;
-        renderDepartmentsHubView(container, ctx);
-      });
-    });
 
     document.getElementById('dh-open-auth-btn')?.addEventListener('click', () => {
       if (window.FlyAuAuth && window.FlyAuAuth.getCurrentUser()) ctx.openAuditorProfile();

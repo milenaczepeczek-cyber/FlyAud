@@ -788,32 +788,66 @@
     };
   }
 
-  // ---------- Baby Blue Sidebar ----------
+  // ---------- Baby Blue Sidebar with Hover-Expand Strefy & Działy ----------
   function renderSidebar() {
-    const listEl = document.getElementById('sidebar-zones-list');
-    if (listEl) {
-      listEl.innerHTML = ZONES.map((z) => {
-        const isActive = currentRoute.view === 'zone' && currentRoute.zoneId === z.id;
-        const openCount = state.capa.filter((c) => c.zoneId === z.id && c.status === 'open').length;
+    const zonesListEl = document.getElementById('sidebar-zones-list');
+    if (zonesListEl) {
+      zonesListEl.innerHTML =
+        ZONES.map((z) => {
+          const isActive =
+            (currentRoute.view === 'zones-hub' && selectedZonesHubId === z.id) ||
+            (currentRoute.view === 'zone' && currentRoute.zoneId === z.id);
+          const openCount = state.capa.filter((c) => c.zoneId === z.id && c.status === 'open').length;
+          return `
+            <li>
+              <button
+                type="button"
+                data-nav="zones-hub"
+                data-zone="${z.id}"
+                class="sidebar-subitem ${isActive ? 'active' : ''} w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs text-left"
+              >
+                <span class="flex items-center gap-2 min-w-0">
+                  <span class="shrink-0 opacity-80">${z.icon}</span>
+                  <span class="truncate">${escapeHtml(z.shortName || z.name)}</span>
+                </span>
+                ${
+                  openCount > 0
+                    ? `<span class="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded-full ${
+                        isActive ? 'bg-[#DBEAFE] text-[#1D4ED8]' : 'bg-[#F1F5F9] text-[#475569]'
+                      }">${openCount}</span>`
+                    : ''
+                }
+              </button>
+            </li>
+          `;
+        }).join('') +
+        `
+          <li class="pt-1">
+            <button
+              type="button"
+              data-action="quick-new-zone"
+              class="sidebar-subitem w-full flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold text-[#2563EB] hover:bg-[#EFF6FF] text-left"
+            >
+              <span>+ Nowa strefa</span>
+            </button>
+          </li>
+        `;
+    }
+
+    const deptsListEl = document.getElementById('sidebar-depts-list');
+    if (deptsListEl) {
+      deptsListEl.innerHTML = DEPARTMENTS_PALETTE.map((d) => {
+        const isActive = currentRoute.view === 'departments-hub' && selectedDeptsHubId === d.id;
         return `
           <li>
             <button
               type="button"
-              data-nav="zone"
-              data-zone="${z.id}"
-              class="nav-item ${isActive ? 'active' : ''} w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-sm text-left"
+              data-nav="departments-hub"
+              data-dept="${d.id}"
+              class="sidebar-subitem ${isActive ? 'active' : ''} w-full flex items-center gap-2 px-2.5 py-1.5 text-xs text-left"
             >
-              <span class="flex items-center gap-3 min-w-0">
-                <span>${z.icon}</span>
-                <span class="truncate">${escapeHtml(z.name)}</span>
-              </span>
-              ${
-                openCount > 0
-                  ? `<span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md ${
-                      isActive ? 'bg-sky-100 text-fly-ink' : 'bg-white/60 text-slate-800'
-                    }">${openCount}</span>`
-                  : ''
-              }
+              <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${d.color};"></span>
+              <span class="truncate">${escapeHtml(d.shortName)}</span>
             </button>
           </li>
         `;
@@ -829,6 +863,15 @@
         (target !== 'zone' && currentRoute.view === target);
       btn.classList.toggle('active', active);
     });
+
+    const zonesTrigger = document.getElementById('sidebar-zones-trigger');
+    if (zonesTrigger) {
+      zonesTrigger.classList.toggle('active', currentRoute.view === 'zones-hub' || currentRoute.view === 'zone');
+    }
+    const deptsTrigger = document.getElementById('sidebar-depts-trigger');
+    if (deptsTrigger) {
+      deptsTrigger.classList.toggle('active', currentRoute.view === 'departments-hub');
+    }
 
     const badge = document.getElementById('nav-upcoming-badge');
     if (badge) {
@@ -1678,63 +1721,6 @@
           </div>
         </section>
 
-        <!-- COMPACT NAVIGATION SHORTCUTS TO DEDICATED "STREFY" & "DZIAŁY" TABS -->
-        <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div class="exec-card exec-card-hoverable p-5 space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <div>
-                <h2 class="text-sm font-bold text-[#0F172A]">Szybki wybór strefy GDN (${gdnZoneAnalytics.length})</h2>
-                <p class="text-xs text-[#64748B]">Kliknij strefę, aby otworzyć jej czysty widok w zakładce „Strefy”.</p>
-              </div>
-              <button type="button" data-nav="zones-hub" class="btn-action-outline px-2.5 py-1 rounded-lg text-[11px] shrink-0">Wszystkie Strefy →</button>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              ${gdnZoneAnalytics
-                .map(
-                  (za) => `
-                    <button
-                      type="button"
-                      data-jump-zone-hub="${za.zone.id}"
-                      class="px-3 py-1.5 rounded-xl bg-[#F8FAFC] hover:bg-[#EFF6FF] border border-[#E2E8F0] hover:border-[#60A5FA] text-xs font-semibold text-[#0F172A] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                    >
-                      <span>${escapeHtml(za.zone.shortName)}</span>
-                      <span class="font-mono text-[11px] font-bold ${za.overallScore >= 90 ? 'text-[#15803D]' : 'text-[#2563EB]'}">${za.overallScore}%</span>
-                    </button>
-                  `
-                )
-                .join('')}
-            </div>
-          </div>
-
-          <div class="exec-card exec-card-hoverable p-5 space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <div>
-                <h2 class="text-sm font-bold text-[#0F172A]">Profile działów audytowych (${gdnDeptRankings.length})</h2>
-                <p class="text-xs text-[#64748B]">Kliknij dział, aby otworzyć zespół, SOP, tablicę Kaizen i zadania.</p>
-              </div>
-              <button type="button" data-nav="departments-hub" class="btn-action-outline px-2.5 py-1 rounded-lg text-[11px] shrink-0">Wszystkie Działy →</button>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              ${gdnDeptRankings
-                .map(
-                  (r) => `
-                    <button
-                      type="button"
-                      data-jump-dept-hub="${r.dept.id}"
-                      class="px-3 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-opacity hover:opacity-90 cursor-pointer"
-                      style="background-color:${r.dept.softBg}; border-color:${r.dept.softBorder}; color:${r.dept.textColor};"
-                    >
-                      <span class="w-2 h-2 rounded-full" style="background-color:${r.dept.color};"></span>
-                      <span>${escapeHtml(r.dept.shortName)}</span>
-                      <span class="font-mono text-[11px] font-bold">${r.avgScore}%</span>
-                    </button>
-                  `
-                )
-                .join('')}
-            </div>
-          </div>
-        </section>
-
         <!-- DETAILED AREA ANALYSIS CARD (MATCHING REFERENCE SCREENSHOT ROWS 1:1) -->
         <section class="exec-card p-5 sm:p-6 space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1981,18 +1967,6 @@
       btn.addEventListener('click', () => {
         selectedZonesHubId = btn.getAttribute('data-podium-zone') || 'kissfly';
         navigate('zones-hub', { zoneId: selectedZonesHubId });
-      });
-    });
-
-    container.querySelectorAll('[data-jump-zone-hub]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        navigate('zones-hub', { zoneId: btn.getAttribute('data-jump-zone-hub') });
-      });
-    });
-
-    container.querySelectorAll('[data-jump-dept-hub]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        navigate('departments-hub', { deptId: btn.getAttribute('data-jump-dept-hub') });
       });
     });
 
@@ -6116,11 +6090,19 @@
     });
 
     document.addEventListener('click', async (e) => {
+      const groupBtn = e.target.closest('[data-sidebar-group]');
+      if (groupBtn) {
+        const groupLi = groupBtn.closest('.sidebar-hover-group');
+        if (groupLi) groupLi.classList.toggle('is-open');
+        return;
+      }
+
       const navBtn = e.target.closest('[data-nav]');
       if (navBtn) {
         const target = navBtn.getAttribute('data-nav');
         const zoneId = navBtn.getAttribute('data-zone');
-        navigate(target, { zoneId });
+        const deptId = navBtn.getAttribute('data-dept');
+        navigate(target, { zoneId, deptId });
         return;
       }
 
