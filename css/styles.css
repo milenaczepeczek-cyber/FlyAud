@@ -1,0 +1,684 @@
+/* FlyAu — Aerospace Luxury (Sky, Baby Blue & Liquid Chrome) Design System */
+
+:root {
+  --sky-top: #BAE6FD;
+  --sky-mid: #E0F2FE;
+  --sky-low: #F0F9FF;
+  --sky-base: #FFFFFF;
+  --ink-primary: #0F172A;
+  --ink-secondary: #334155;
+  --ink-muted: #64748B;
+  --tile-border: #DBEAFE;
+  --chrome-gradient: linear-gradient(135deg, #FFFFFF 0%, #94A3B8 22%, #F8FAFC 45%, #7DD3FC 68%, #64748B 86%, #E0F2FE 100%);
+  --chrome-cta-gradient: linear-gradient(135deg, #FFFFFF 0%, #CBD5E1 22%, #F8FAFC 46%, #BAE6FD 72%, #94A3B8 100%);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html, body {
+  min-height: 100vh;
+  background: linear-gradient(180deg, #BAE6FD 0%, #E0F2FE 30%, #F0F9FF 68%, #FFFFFF 100%) fixed;
+  color: var(--ink-primary);
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  margin: 0;
+  padding: 0;
+}
+
+h1, h2, h3, h4 {
+  letter-spacing: -0.02em;
+  color: var(--ink-primary);
+}
+
+.font-mono,
+.font-mono-aviation {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.45);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 23, 42, 0.55);
+}
+
+/* ==========================================================================
+   1. DAYTIME SKY & SOFT ORGANIC CLOUDS LAYER
+   ========================================================================== */
+.sky-clouds-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.sky-cloud {
+  position: absolute;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.88);
+  filter: blur(60px);
+}
+
+.sky-cloud-1 {
+  width: 540px;
+  height: 250px;
+  top: -40px;
+  left: 14%;
+}
+
+.sky-cloud-2 {
+  width: 660px;
+  height: 300px;
+  top: 7%;
+  right: -80px;
+}
+
+.sky-cloud-3 {
+  width: 520px;
+  height: 240px;
+  top: 44%;
+  left: 22%;
+}
+
+.sky-cloud-4 {
+  width: 720px;
+  height: 320px;
+  bottom: -70px;
+  right: 8%;
+}
+
+.aero-sky-surface {
+  background: linear-gradient(180deg, #BAE6FD 0%, #E0F2FE 30%, #F0F9FF 68%, #FFFFFF 100%);
+}
+
+/* ==========================================================================
+   2. FROSTED BABY BLUE SIDEBAR WITH CHROME EDGE
+   ========================================================================== */
+.sidebar-baby-blue {
+  background: linear-gradient(
+    180deg,
+    rgba(186, 230, 253, 0.86) 0%,
+    rgba(224, 242, 254, 0.84) 55%,
+    rgba(240, 249, 255, 0.90) 100%
+  );
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  border-right: 2px solid rgba(255, 255, 255, 0.88);
+  box-shadow:
+    4px 0 32px -10px rgba(2, 132, 199, 0.16),
+    inset -1px 0 0 rgba(148, 163, 184, 0.35);
+}
+
+.sidebar-baby-blue .nav-section-label {
+  color: #64748B;
+  letter-spacing: 0.16em;
+}
+
+.sidebar-baby-blue .nav-item {
+  color: #334155;
+  font-weight: 600;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  transition: all 0.18s ease;
+  cursor: pointer;
+}
+
+.sidebar-baby-blue .nav-item:hover {
+  background: rgba(255, 255, 255, 0.65);
+  border-color: rgba(255, 255, 255, 0.9);
+  color: #0F172A;
+}
+
+.sidebar-baby-blue .nav-item.active {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F1F5F9 100%);
+  color: #0F172A;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 6px 16px -4px rgba(15, 23, 42, 0.12),
+    inset 0 1px 1px rgba(255, 255, 255, 1),
+    inset 0 -1px 2px rgba(148, 163, 184, 0.25);
+}
+
+.sidebar-baby-blue .nav-item svg {
+  color: #334155;
+  transition: color 0.16s ease;
+}
+
+.sidebar-baby-blue .nav-item.active svg {
+  color: #0284C7;
+}
+
+/* ==========================================================================
+   3. MILKY FROSTED CARDS WITH 2PX LIQUID CHROME BEZEL
+   ========================================================================== */
+.exec-card,
+.chrome-modal {
+  position: relative;
+  background: rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: none;
+  border-radius: 24px;
+  box-shadow:
+    0 24px 50px -12px rgba(2, 132, 199, 0.14),
+    0 8px 20px -6px rgba(15, 23, 42, 0.08),
+    inset 0 1px 1px rgba(255, 255, 255, 0.95);
+  isolation: isolate;
+}
+
+.exec-card::before,
+.chrome-modal::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 2px;
+  border-radius: inherit;
+  background: linear-gradient(135deg, #FFFFFF 0%, #94A3B8 22%, #F8FAFC 45%, #7DD3FC 68%, #64748B 86%, #E0F2FE 100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.exec-card-hoverable,
+.exec-card-interactive {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.exec-card-interactive {
+  cursor: pointer;
+}
+
+.exec-card-hoverable:hover,
+.exec-card-interactive:hover {
+  box-shadow:
+    0 28px 56px -12px rgba(2, 132, 199, 0.2),
+    0 12px 26px -6px rgba(15, 23, 42, 0.1),
+    inset 0 1px 1px rgba(255, 255, 255, 1);
+  transform: translateY(-2px);
+}
+
+.exec-card-interactive:active {
+  transform: translateY(0) scale(0.992);
+}
+
+.kpi-filter-active {
+  box-shadow:
+    0 0 0 2.5px #0284C7,
+    0 24px 50px -12px rgba(2, 132, 199, 0.26),
+    inset 0 1px 1px rgba(255, 255, 255, 1) !important;
+}
+
+.aero-tile-pill {
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #DBEAFE;
+  transition: all 0.16s ease;
+  cursor: pointer;
+}
+
+.aero-tile-pill:hover {
+  border-color: #7DD3FC;
+  background: #FFFFFF;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px -6px rgba(2, 132, 199, 0.18);
+}
+
+.row-interactive {
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.row-interactive:hover {
+  background-color: rgba(240, 249, 255, 0.85);
+}
+
+.svg-ring-progress {
+  transition: stroke-dashoffset 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Inner tiles & list rows */
+.aero-tile {
+  background-color: #FFFFFF;
+  border: 1px solid #DBEAFE;
+  border-radius: 14px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.aero-tile:hover {
+  border-color: #7DD3FC;
+  box-shadow: 0 8px 20px -8px rgba(2, 132, 199, 0.14);
+}
+
+.aero-tile-subtle {
+  background-color: #F8FAFC;
+  border: 1px solid #DBEAFE;
+  border-radius: 14px;
+}
+
+/* Frosted Glass Command Bar (Studio, Reports, Camera Header) */
+.aero-glass-bar {
+  background: rgba(255, 255, 255, 0.86);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border-bottom: 1px solid #DBEAFE;
+  box-shadow: 0 6px 24px -8px rgba(2, 132, 199, 0.14);
+}
+
+/* ==========================================================================
+   4. LIQUID CHROME BUTTONS WITH SPECULAR SHEEN HOVER
+   ========================================================================== */
+.btn-hero-audit,
+.btn-led-primary,
+.btn-chrome-cta {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #FFFFFF 0%, #CBD5E1 22%, #F8FAFC 46%, #BAE6FD 72%, #94A3B8 100%);
+  color: #0F172A;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 6px 16px -4px rgba(15, 23, 42, 0.16),
+    inset 0 1.5px 1px rgba(255, 255, 255, 1),
+    inset 0 -1.5px 2px rgba(100, 116, 139, 0.35);
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease;
+}
+
+.btn-hero-audit {
+  font-weight: 800;
+  box-shadow:
+    0 14px 32px -8px rgba(2, 132, 199, 0.24),
+    0 6px 16px -4px rgba(15, 23, 42, 0.16),
+    inset 0 1.5px 1px rgba(255, 255, 255, 1),
+    inset 0 -1.5px 2px rgba(100, 116, 139, 0.35);
+}
+
+.btn-hero-audit::after,
+.btn-led-primary::after,
+.btn-chrome-cta::after,
+.btn-executive-dark::after {
+  content: '';
+  position: absolute;
+  top: -20%;
+  left: -130%;
+  width: 65%;
+  height: 140%;
+  background: linear-gradient(115deg, transparent 15%, rgba(255, 255, 255, 0.85) 50%, transparent 85%);
+  transform: skewX(-18deg);
+  transition: left 0.58s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.btn-hero-audit:hover::after,
+.btn-led-primary:hover::after,
+.btn-chrome-cta:hover::after,
+.btn-executive-dark:hover::after {
+  left: 145%;
+}
+
+.btn-hero-audit:hover,
+.btn-led-primary:hover,
+.btn-chrome-cta:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 12px 26px -6px rgba(2, 132, 199, 0.24),
+    0 6px 14px -4px rgba(15, 23, 42, 0.18),
+    inset 0 1.5px 1px rgba(255, 255, 255, 1),
+    inset 0 -1.5px 2px rgba(100, 116, 139, 0.4);
+}
+
+.btn-hero-audit:active,
+.btn-led-primary:active,
+.btn-chrome-cta:active {
+  transform: translateY(0);
+}
+
+.btn-hero-audit .hero-plane-badge {
+  background: linear-gradient(145deg, #0F172A 0%, #1E293B 100%);
+  color: #BAE6FD;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 4px 10px -2px rgba(15, 23, 42, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.btn-hero-audit:hover .hero-plane-badge {
+  transform: scale(1.04);
+}
+
+/* Secondary Navy Aviation Action */
+.btn-executive-dark {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #1E293B 0%, #0F172A 60%, #1E3A5F 100%);
+  color: #FFFFFF;
+  font-weight: 700;
+  border: 1px solid rgba(186, 230, 253, 0.35);
+  box-shadow:
+    0 6px 16px -4px rgba(15, 23, 42, 0.25),
+    inset 0 1px 1px rgba(255, 255, 255, 0.22);
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.btn-executive-dark:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 10px 22px -4px rgba(15, 23, 42, 0.3),
+    inset 0 1px 1px rgba(255, 255, 255, 0.35);
+}
+
+/* Outlined Crisp Chrome-White Button */
+.btn-action-outline {
+  background-color: #FFFFFF;
+  color: #0F172A;
+  font-weight: 700;
+  border: 1px solid #CBD5E1;
+  box-shadow:
+    0 2px 6px -1px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.btn-action-outline:hover {
+  background-color: #F0F9FF;
+  border-color: #7DD3FC;
+  color: #0F172A;
+  box-shadow: 0 6px 14px -4px rgba(2, 132, 199, 0.16);
+  transform: translateY(-1px);
+}
+
+/* ==========================================================================
+   5. LIQUID CHROME KPI RINGS, PILLS & SWITCHER TABS
+   ========================================================================== */
+.kpi-chrome-ring {
+  padding: 3px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #FFFFFF 0%, #94A3B8 22%, #F8FAFC 45%, #7DD3FC 68%, #64748B 86%, #E0F2FE 100%);
+  box-shadow:
+    0 8px 20px -4px rgba(15, 23, 42, 0.14),
+    inset 0 1px 1px rgba(255, 255, 255, 0.95);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.kpi-chrome-ring-inner {
+  background: rgba(255, 255, 255, 0.96);
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.kpi-chrome-pill {
+  padding: 2px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #FFFFFF 0%, #94A3B8 22%, #F8FAFC 45%, #7DD3FC 68%, #64748B 86%, #E0F2FE 100%);
+  box-shadow:
+    0 6px 16px -4px rgba(15, 23, 42, 0.12),
+    inset 0 1px 1px rgba(255, 255, 255, 0.95);
+  display: inline-block;
+}
+
+.kpi-chrome-pill-inner {
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 12px;
+  display: block;
+}
+
+/* Segmented Tabs & Switchers */
+.aero-tab-track {
+  background-color: #F1F5F9;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  padding: 4px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.aero-tab {
+  color: #64748B;
+  font-weight: 600;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  transition: all 0.16s ease;
+  cursor: pointer;
+}
+
+.aero-tab:hover {
+  color: #0F172A;
+}
+
+.aero-tab.active {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F1F5F9 100%);
+  color: #0F172A;
+  font-weight: 700;
+  border-color: rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 3px 10px -2px rgba(15, 23, 42, 0.12),
+    inset 0 1px 1px rgba(255, 255, 255, 1);
+}
+
+/* 5S Pillar Banner */
+.pillar-badge-led {
+  background: linear-gradient(135deg, rgba(240, 249, 255, 0.95) 0%, rgba(224, 242, 254, 0.95) 100%);
+  border: 1px solid #BAE6FD;
+  color: #0F172A;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.95);
+}
+
+/* ==========================================================================
+   6. MUTED AVIATION STATUS PALETTE (OK / WARNING / ALERT)
+   ========================================================================== */
+.status-ok {
+  color: #059669;
+  background-color: #ECFDF5;
+  border: 1px solid #A7F3D0;
+}
+
+.status-warn {
+  color: #D97706;
+  background-color: #FFFBEB;
+  border: 1px solid #FDE68A;
+}
+
+.status-alert {
+  color: #DC2626;
+  background-color: #FEF2F2;
+  border: 1px solid #FECACA;
+}
+
+/* Audit Evaluation Buttons */
+.check-btn {
+  transition: all 0.16s ease;
+  user-select: none;
+  cursor: pointer;
+}
+
+.check-btn-ok.selected {
+  background-color: #ECFDF5;
+  color: #059669;
+  border-color: #059669;
+  box-shadow: 0 4px 12px -2px rgba(5, 150, 105, 0.2);
+}
+
+.check-btn-fail.selected {
+  background-color: #FEF2F2;
+  color: #DC2626;
+  border-color: #DC2626;
+  box-shadow: 0 4px 12px -2px rgba(220, 38, 38, 0.2);
+}
+
+.check-btn-na.selected {
+  background-color: #F1F5F9;
+  color: #334155;
+  border-color: #94A3B8;
+}
+
+/* Signature Canvas */
+.signature-canvas {
+  touch-action: none;
+  cursor: crosshair;
+  background-color: #FFFFFF;
+  background-image: radial-gradient(#CBD5E1 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+/* Calendar cell */
+.cal-cell {
+  min-height: 116px;
+  transition: background-color 0.14s ease;
+}
+
+.cal-cell:hover {
+  background-color: rgba(240, 249, 255, 0.75);
+}
+
+/* View Fade-In */
+@keyframes viewFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-view {
+  animation: viewFadeIn 0.2s ease-out forwards;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
+   7. ONE-PAGER PDF & PRINT MEDIA RULES (ZERO TOP GAP)
+   ========================================================================== */
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
+@media print {
+  html, body {
+    min-height: 0 !important;
+    height: auto !important;
+    display: block !important;
+    background: #FFFFFF !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .no-print,
+  .sky-clouds-layer,
+  #sidebar,
+  #sidebar-backdrop,
+  #app-workspace,
+  #audit-studio-overlay,
+  #camera-modal,
+  #schedule-modal,
+  #quick-detail-modal,
+  #toast-container {
+    display: none !important;
+  }
+
+  #reports-overlay {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    background: #FFFFFF !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  #reports-overlay .report-modal-shell {
+    position: static !important;
+    display: block !important;
+    max-width: none !important;
+    max-height: none !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #FFFFFF !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+  }
+
+  #reports-overlay .report-modal-shell::before {
+    display: none !important;
+  }
+
+  #reports-overlay .report-preview-scroller {
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #FFFFFF !important;
+    overflow: visible !important;
+  }
+
+  #reports-overlay .report-sheet-frame {
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    overflow: visible !important;
+  }
+
+  .report-onepager-root {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: block !important;
+    overflow: visible !important;
+  }
+
+  .report-card,
+  .report-section,
+  .report-donut-band {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+}

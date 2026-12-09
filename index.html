@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FlyAu — System Audytów Operacyjnych i 5S Lean | Port Lotniczy Gdańsk (EPGD)</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            fly: {
+              bg: '#F0F9FF',
+              surface: '#FFFFFF',
+              ink: '#0F172A',
+              secondary: '#334155',
+              muted: '#64748B',
+              line: '#DBEAFE',
+              baby: '#BAE6FD',
+              babyDeep: '#7DD3FC',
+              sky: '#38BDF8',
+              hover: '#0284C7',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- html2pdf.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="text-fly-ink min-h-screen flex antialiased selection:bg-sky-200/70 selection:text-fly-ink">
+
+  <!-- Ambient Daytime Sky & Clouds Layer -->
+  <div class="sky-clouds-layer no-print" aria-hidden="true">
+    <div class="sky-cloud sky-cloud-1"></div>
+    <div class="sky-cloud sky-cloud-2"></div>
+    <div class="sky-cloud sky-cloud-3"></div>
+    <div class="sky-cloud sky-cloud-4"></div>
+  </div>
+
+  <!-- Mobile Top Header (Frosted Baby Blue) -->
+  <header class="no-print lg:hidden fixed top-0 inset-x-0 h-16 sidebar-baby-blue z-30 flex items-center justify-between px-5">
+    <div class="flex items-center gap-3">
+      <div class="kpi-chrome-ring rounded-xl">
+        <div class="w-8 h-8 rounded-[10px] bg-fly-ink flex items-center justify-center">
+          <svg class="w-4 h-4 text-[#BAE6FD] -rotate-45" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M21 16v-2l-8-5V3.5A1.5 1.5 0 0 0 11.5 2 1.5 1.5 0 0 0 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
+          </svg>
+        </div>
+      </div>
+      <span class="text-lg font-extrabold tracking-tight text-fly-ink">FlyAu</span>
+    </div>
+    <button id="mobile-menu-btn" type="button" class="btn-action-outline px-3 py-1.5 rounded-xl text-xs font-bold" aria-label="Otwórz menu">
+      ☰ Menu
+    </button>
+  </header>
+
+  <!-- Mobile Backdrop -->
+  <div id="sidebar-backdrop" class="no-print fixed inset-0 bg-slate-900/25 backdrop-blur-sm z-30 hidden lg:hidden"></div>
+
+  <!-- FROSTED BABY BLUE SIDEBAR WITH LIQUID CHROME DETAILS -->
+  <aside id="sidebar" class="no-print sidebar-baby-blue fixed lg:sticky top-0 left-0 z-40 h-screen w-72 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out shrink-0">
+    <div class="overflow-y-auto flex-1 px-5 pt-7 pb-6">
+      <!-- Brand Identity -->
+      <div class="mb-7 px-2">
+        <button type="button" data-nav="start" class="text-left group focus:outline-none block w-full cursor-pointer">
+          <div class="flex items-center gap-3.5">
+            <div class="kpi-chrome-ring rounded-2xl transition-transform group-hover:scale-105">
+              <div class="w-11 h-11 rounded-[14px] bg-fly-ink flex items-center justify-center">
+                <svg class="w-6 h-6 text-[#BAE6FD] -rotate-45 transform translate-x-[0.5px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M21 16v-2l-8-5V3.5A1.5 1.5 0 0 0 11.5 2 1.5 1.5 0 0 0 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
+                </svg>
+              </div>
+            </div>
+            <div>
+              <span class="text-2xl font-extrabold tracking-tight text-fly-ink leading-none block">FlyAu</span>
+              <span class="text-[10px] font-mono font-semibold uppercase tracking-[0.18em] text-[#334155] mt-1 block">EPGD • 5S &amp; OPS</span>
+            </div>
+          </div>
+          <div class="mt-3 pt-2.5 border-t border-white/60 flex items-center gap-2 text-xs text-[#334155] font-semibold">
+            <svg class="w-3.5 h-3.5 text-fly-ink shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M21 16v-2l-8-5V3.5A1.5 1.5 0 0 0 11.5 2 1.5 1.5 0 0 0 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
+            </svg>
+            <span>Good audit. Safe flight.</span>
+          </div>
+        </button>
+      </div>
+
+      <!-- Quick Sidebar Launch Button (Liquid Chrome) -->
+      <div class="px-1 mb-6">
+        <button
+          type="button"
+          data-action="start-new-audit"
+          class="btn-led-primary w-full py-3 px-4 rounded-xl text-xs tracking-wide flex items-center justify-center gap-2.5"
+        >
+          <span>✈</span>
+          <span>Rozpocznij nowy audyt</span>
+        </button>
+      </div>
+
+      <!-- Navigation -->
+      <nav aria-label="Nawigacja główna" class="space-y-6">
+        <div>
+          <p class="nav-section-label px-3 mb-2 text-[10px] font-extrabold uppercase">Główna</p>
+          <ul class="space-y-1">
+            <li>
+              <button type="button" data-nav="start" class="nav-item active w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm">
+                <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                </svg>
+                <span>Start — Panel Główny</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" data-nav="calendar" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm">
+                <span class="flex items-center gap-3">
+                  <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                  <span>Kalendarz Audytów</span>
+                </span>
+                <span id="nav-upcoming-badge" class="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full bg-white text-fly-ink border border-[#DBEAFE] shadow-sm"></span>
+              </button>
+            </li>
+            <li>
+              <button type="button" data-nav="compare" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm">
+                <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                </svg>
+                <span>Porównanie Stref</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" data-nav="builder" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm">
+                <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+                <span>Szablony i Strefy (Edytor)</span>
+              </button>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Airport Zones -->
+        <div>
+          <div class="px-3 mb-2 flex items-center justify-between">
+            <p class="nav-section-label text-[10px] font-extrabold uppercase">Strefy Lotniska</p>
+            <button
+              type="button"
+              data-action="quick-new-zone"
+              title="Dodaj nową strefę lotniska"
+              class="px-2 py-0.5 rounded-md bg-white/90 hover:bg-white text-[10px] font-bold text-fly-ink border border-[#DBEAFE] shadow-sm cursor-pointer"
+            >
+              + Strefa
+            </button>
+          </div>
+          <ul id="sidebar-zones-list" class="space-y-1">
+            <!-- Populated dynamically -->
+          </ul>
+        </div>
+      </nav>
+    </div>
+
+    <!-- Sidebar Footer: EPGD Status Card -->
+    <div class="p-4 border-t border-white/60">
+      <div class="aero-tile px-4 py-3 flex items-center justify-between shadow-sm">
+        <div class="flex items-center gap-2.5 cursor-pointer hover:opacity-80 transition-opacity" data-action="open-telemetry-modal" title="Pokaż szczegóły telemetrii i pogody EPGD Gdańsk">
+          <span class="relative flex h-2.5 w-2.5">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#059669] opacity-60"></span>
+            <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#059669]"></span>
+          </span>
+          <div>
+            <p class="text-xs font-bold text-fly-ink">Port Lotniczy Gdańsk</p>
+            <p class="text-[10px] font-mono font-semibold text-[#334155]">EPGD • OPS NORMAL</p>
+          </div>
+        </div>
+        <button id="reset-demo-btn" type="button" title="Przywróć domyślne dane demonstracyjne EPGD" class="btn-action-outline px-2 py-1 rounded-lg text-[10px] uppercase">
+          Reset
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN WORKSPACE -->
+  <div id="app-workspace" class="relative z-10 flex-1 min-w-0 pt-16 lg:pt-0 flex flex-col min-h-screen">
+    <!-- OPERATIONAL TELEMETRY HEADER BAR (GDAŃSK EPGD WEATHER + LIVE CLOCK) -->
+    <header id="epgd-telemetry-header" class="no-print sticky top-16 lg:top-0 z-20 aero-glass-bar px-4 sm:px-8 lg:px-10 py-2.5">
+      <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
+        <!-- Left: EPGD Live Airport Badge (clickable -> opens Telemetry Modal) -->
+        <button type="button" data-action="open-telemetry-modal" class="aero-tile-pill inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full text-xs cursor-pointer">
+          <span class="relative flex h-2 w-2">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#059669] opacity-65"></span>
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-[#059669]"></span>
+          </span>
+          <span class="font-mono font-semibold tracking-wider text-fly-ink">GDAŃSK // EPGD</span>
+          <span class="text-slate-300 hidden sm:inline">|</span>
+          <span id="telemetry-ops-status" class="text-[11px] font-semibold text-[#059669] hidden sm:inline">OPS NORMAL</span>
+        </button>
+
+        <!-- Right: Live Weather Pill + Real-Time Clock Pill (CET & ZULU) -->
+        <div class="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            id="epgd-weather-pill"
+            data-action="open-telemetry-modal"
+            title="Pogoda na żywo Port Lotniczy Gdańsk (Open-Meteo) — kliknij po szczegóły i odświeżenie"
+            class="kpi-chrome-pill cursor-pointer transition-transform hover:-translate-y-0.5 active:translate-y-0"
+          >
+            <span class="kpi-chrome-pill-inner px-3 py-1.5 flex items-center gap-2 text-xs font-mono font-semibold text-fly-ink">
+              <span id="epgd-weather-icon" class="text-sm leading-none">⛅</span>
+              <span id="epgd-weather-temp">--°C</span>
+              <span class="text-slate-300">•</span>
+              <span id="epgd-weather-wind">-- kt</span>
+              <span id="epgd-weather-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-[#F0F9FF] border border-[#DBEAFE] text-[#0284C7] hidden sm:inline">LIVE</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            id="epgd-clock-pill"
+            data-action="open-telemetry-modal"
+            title="Czas operacyjny Europe/Warsaw (CET/CEST) oraz lotniczy UTC / ZULU"
+            class="kpi-chrome-pill cursor-pointer transition-transform hover:-translate-y-0.5 active:translate-y-0"
+          >
+            <span class="kpi-chrome-pill-inner px-3 py-1.5 flex items-center gap-2 text-xs font-mono font-semibold text-fly-ink">
+              <span id="epgd-clock-local">--:--:-- CET</span>
+              <span class="text-slate-300">|</span>
+              <span id="epgd-clock-zulu" class="text-[#0284C7]">--:--:-- Z</span>
+            </span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="app-main" class="flex-1 w-full max-w-6xl mx-auto px-6 sm:px-10 lg:px-12 py-7 lg:py-9">
+      <!-- Dynamic views rendered here -->
+    </main>
+  </div>
+
+  <!-- DEDICATED FULL-SCREEN AUDIT INSPECTION STUDIO -->
+  <div id="audit-studio-overlay" class="no-print fixed inset-0 z-50 hidden flex-col aero-sky-surface overflow-hidden"></div>
+
+  <!-- DEDICATED DUAL REPORT CENTER OVERLAY -->
+  <div id="reports-overlay" class="fixed inset-0 z-50 hidden flex-col bg-slate-900/35 backdrop-blur-md overflow-y-auto p-4 sm:p-8"></div>
+
+  <!-- LIVE CAMERA CAPTURE MODAL -->
+  <div id="camera-modal" class="no-print fixed inset-0 z-[60] hidden items-center justify-center p-4 bg-slate-900/45 backdrop-blur-md">
+    <div class="chrome-modal w-full max-w-xl overflow-hidden animate-view">
+      <div class="aero-glass-bar px-6 py-4 flex items-center justify-between rounded-t-[22px]">
+        <div>
+          <span class="text-[10px] font-mono font-semibold uppercase tracking-widest text-[#0284C7] block">Rejestrator Dowodowy FlyAu</span>
+          <h3 class="text-base font-bold text-fly-ink">Zrób zdjęcie dokumentacyjne z kamery</h3>
+        </div>
+        <button type="button" id="close-camera-btn" class="btn-action-outline px-2.5 py-1 rounded-lg text-xs">✕</button>
+      </div>
+      <div class="p-6 space-y-4">
+        <div class="relative rounded-2xl overflow-hidden bg-slate-950 aspect-video flex items-center justify-center border border-[#DBEAFE]">
+          <video id="camera-video" autoplay playsinline class="w-full h-full object-cover"></video>
+          <div id="camera-fallback-msg" class="hidden text-center p-6 text-slate-300 text-sm space-y-2">
+            <p class="font-bold text-white">Brak dostępu do kamery na tym urządzeniu</p>
+            <p class="text-xs text-slate-400">Użyj przycisku „Wgraj zdjęcie z dysku” lub kliknij ujęcie symulacyjne poniżej.</p>
+          </div>
+          <div class="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-white/90 text-[10px] font-mono font-semibold text-fly-ink">
+            REC • EPGD INSIGHT CAM
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-3">
+          <button type="button" id="cancel-camera-btn" class="btn-action-outline px-4 py-2.5 rounded-xl text-xs">
+            Anuluj
+          </button>
+          <div class="flex items-center gap-2.5">
+            <button type="button" id="capture-simulated-btn" class="btn-action-outline px-4 py-2.5 rounded-xl text-xs">
+              Użyj ujęcia symulacyjnego EPGD
+            </button>
+            <button type="button" id="capture-shutter-btn" class="btn-led-primary px-6 py-2.5 rounded-xl text-xs inline-flex items-center gap-2">
+              <span>📸 Wykonaj zdjęcie</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SCHEDULE NEW AUDIT (WITH RECURRENCE) -->
+  <div id="schedule-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/35 backdrop-blur-md">
+    <div class="chrome-modal w-full max-w-lg p-7 sm:p-8 animate-view max-h-[92vh] overflow-y-auto">
+      <div class="flex items-start justify-between mb-6 pb-4 border-b border-[#DBEAFE]">
+        <div>
+          <span class="text-[11px] font-mono font-semibold uppercase tracking-widest text-[#0284C7]">Harmonogram Operacyjny EPGD</span>
+          <h3 class="text-xl font-extrabold text-fly-ink mt-1">Zaplanuj audyt w kalendarzu</h3>
+        </div>
+        <button type="button" data-close-schedule class="btn-action-outline px-2.5 py-1 rounded-xl text-xs">✕</button>
+      </div>
+
+      <form id="schedule-form" class="space-y-5">
+        <div>
+          <label for="sched-zone" class="block text-xs font-bold uppercase tracking-wider text-fly-muted mb-2">Strefa lotniska</label>
+          <select id="sched-zone" required class="w-full px-4 py-3 rounded-[14px] bg-white border border-[#DBEAFE] text-sm text-fly-ink font-semibold focus:outline-none focus:ring-2 focus:ring-fly-sky"></select>
+        </div>
+
+        <div>
+          <label for="sched-template" class="block text-xs font-bold uppercase tracking-wider text-fly-muted mb-2">Szablon audytu</label>
+          <select id="sched-template" required class="w-full px-4 py-3 rounded-[14px] bg-white border border-[#DBEAFE] text-sm text-fly-ink font-semibold focus:outline-none focus:ring-2 focus:ring-fly-sky"></select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="sched-date" class="block text-xs font-bold uppercase tracking-wider text-fly-muted mb-2">Data audytu</label>
+            <input id="sched-date" type="date" required class="w-full px-4 py-3 rounded-[14px] bg-white border border-[#DBEAFE] text-sm font-mono text-fly-ink focus:outline-none focus:ring-2 focus:ring-fly-sky" />
+          </div>
+          <div>
+            <label for="sched-time" class="block text-xs font-bold uppercase tracking-wider text-fly-muted mb-2">Godzina (LT)</label>
+            <input id="sched-time" type="time" required value="08:30" class="w-full px-4 py-3 rounded-[14px] bg-white border border-[#DBEAFE] text-sm font-mono text-fly-ink focus:outline-none focus:ring-2 focus:ring-fly-sky" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="sched-location" class="block text-xs font-bold uppercase tracking-wider text-fly-muted mb-2">Lokalizacja / Stanowisko</label>
+            <input id="sched-location" type="text" placeholder="np. Kiss & Fly / Gate 14" required class="w-full px-4 py-3 rounded-[14px] bg-white border border-[#DBEAFE] text-sm text-fly-ink focus:outline-none focus:ring-2 focus:ring-fly-sky" />
+          </div>
+          <div>
+            <label for="sched-auditor" class="block text-xs font-bold uppercase tracking-wider text-fly-muted mb-2">Przypisany audytor</label>
+            <input id="sched-auditor" type="text" list="auditors-datalist" placeholder="np. M. Kowalski" required class="w-full px-4 py-3 rounded-[14px] bg-white border border-[#DBEAFE] text-sm text-fly-ink focus:outline-none focus:ring-2 focus:ring-fly-sky" />
+          </div>
+        </div>
+
+        <!-- Recurrence Switch -->
+        <div class="aero-tile-subtle p-4 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-sm font-bold text-fly-ink">Audyt cykliczny</p>
+              <p class="text-xs text-fly-muted">Automatycznie wygeneruj serię przyszłych wpisów</p>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" id="sched-recurring-toggle" class="sr-only peer" />
+              <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#0284C7]"></div>
+            </label>
+          </div>
+
+          <div id="sched-recurrence-options" class="hidden pt-3 border-t border-[#DBEAFE]">
+            <label for="sched-recurrence-type" class="block text-xs font-bold uppercase tracking-wider text-fly-muted mb-2">Częstotliwość powtarzania</label>
+            <select id="sched-recurrence-type" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#DBEAFE] text-sm text-fly-ink font-semibold focus:outline-none focus:ring-2 focus:ring-fly-sky">
+              <option value="daily">Codziennie na zmianie (kolejne 14 dni)</option>
+              <option value="weekly" selected>Co tydzień (kolejne 8 tygodni)</option>
+              <option value="monthly">Co miesiąc (kolejne 6 miesięcy)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-3">
+          <button type="button" data-close-schedule class="btn-action-outline px-5 py-2.5 rounded-xl text-sm">
+            Anuluj
+          </button>
+          <button type="submit" class="btn-led-primary px-6 py-2.5 rounded-xl text-sm">
+            Zapisz w harmonogramie
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: INTERACTIVE DETAIL / TELEMETRY / AUDIT INSPECTOR -->
+  <div id="quick-detail-modal" class="no-print fixed inset-0 z-[55] hidden items-center justify-center p-4 bg-slate-900/35 backdrop-blur-md"></div>
+
+  <!-- Datalists -->
+  <datalist id="auditors-datalist">
+    <option value="M. Kowalski (Lead Duty Ops Auditor)"></option>
+    <option value="A. Nowak (Lean & Safety Manager)"></option>
+    <option value="K. Wiśniewski (Ramp Safety Inspector)"></option>
+    <option value="P. Zielińska (AVSEC Quality Lead)"></option>
+    <option value="T. Lewandowski (5S & MRO Quality)"></option>
+  </datalist>
+
+  <datalist id="managers-datalist">
+    <option value="Ł. Kamiński — Kierownik Strefy Forecourt & Parkingów (Kiss & Fly)"></option>
+    <option value="R. Dąbrowski — Kierownik Obsługi Płyty (Ramp Manager)"></option>
+    <option value="M. Szymańska — Kierownik Działu Obsługi Pasażerskiej (Terminal)"></option>
+    <option value="J. Mazur — Kierownik Sekcji Cabin Service"></option>
+    <option value="inż. D. Wójcik — Kierownik Obsługi Technicznej MRO"></option>
+    <option value="P. Kaczmarek — Kierownik Terminalu Cargo EPGD"></option>
+  </datalist>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="no-print fixed bottom-6 right-6 z-[70] flex flex-col gap-2.5 pointer-events-none"></div>
+
+  <!-- Scripts -->
+  <script src="js/data.js"></script>
+  <script src="js/pdf.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
