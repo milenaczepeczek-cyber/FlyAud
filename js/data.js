@@ -73,20 +73,20 @@
 
   const KAIZEN_QUOTES = [
     {
-      quote: 'Kaizen to małe kroki każdego dnia — najlepsze pomysły rodzą się na stanowisku pracy (Gemba), dzięki ludziom, którzy znają ten proces najlepiej.',
-      author: 'Kultura Gemba & Kaizen • GDN'
+      quote: 'Szukajmy zgodności, a nie błędów.',
+      author: 'Lean & Kaizen • GDN'
     },
     {
-      quote: 'Audyt nie służy do szukania winnych, lecz do budowania bezpiecznego środowiska, wspólnego szacunku i doceniania 100% utrzymanych standardów.',
-      author: 'Respect for People • Lean Management'
+      quote: 'Małe kroki każdego dnia budują bezpieczne lotnisko.',
+      author: 'Kaizen • Gemba'
     },
     {
-      quote: 'Widoczny standard 5S to ulga w codziennej pracy zespołu — mniej szukania, mniej stresu i więcej czasu na bezpieczną obsługę pasażerów.',
-      author: 'Standaryzacja 5S • Port Lotniczy Gdańsk'
+      quote: 'Doceniajmy 100% utrzymanych standardów na każdej zmianie.',
+      author: 'Respect for People'
     },
     {
-      quote: 'Każde 100% zgodności to powód do uznania dla zmiany — utrwalajmy dobre praktyki tak samo konsekwentnie, jak usuwamy odchylenia.',
-      author: 'Ciągłe Doskonalenie • FlyAu Lean'
+      quote: 'Najlepsze usprawnienia rodzą się na stanowisku pracy.',
+      author: 'Zespół GDN'
     }
   ];
 

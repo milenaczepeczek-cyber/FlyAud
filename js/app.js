@@ -1470,7 +1470,7 @@
                     ${greetingText} — Port Lotniczy Gdańsk (GDN)
                   </h1>
                   <p class="text-sm text-[#475569] mt-0.5">
-                    Wspieramy zespoły na stanowiskach pracy, doceniamy 100% standardy i wspólnie doskonalimy bezpieczeństwo operacji.
+                    Szukajmy zgodności, a nie błędów — bieżący stan standardów w porcie GDN.
                   </p>
                 </div>
               </div>
@@ -1482,7 +1482,7 @@
                     title="Filtruj wyniki dashboardu według działu audytującego"
                     class="px-3 py-1.5 rounded-xl bg-white border border-[#E2E8F0] text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#60A5FA]"
                   >
-                    <option value="all" ${startDeptFilter === 'all' ? 'selected' : ''}>Wszystkie działy (${allAuditsSortedRaw.length})</option>
+                    <option value="all" ${startDeptFilter === 'all' ? 'selected' : ''}>Wszystkie działy (${allDepartments.length})</option>
                     ${allDepartments.map((dept) => `<option value="${escapeHtml(dept)}" ${startDeptFilter === dept ? 'selected' : ''}>Dział: ${escapeHtml(dept)}</option>`).join('')}
                   </select>
                   <div class="aero-tab-track">
@@ -1506,13 +1506,10 @@
             </div>
 
             <!-- Kaizen Quote / Inspiration Strip -->
-            <div class="bg-white/90 border border-[#DBEAFE] rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div class="flex items-start gap-2.5 min-w-0">
-                <span class="w-6 h-6 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-[#2563EB] flex items-center justify-center text-xs shrink-0 mt-0.5">✦</span>
-                <div class="min-w-0">
-                  <p class="text-xs sm:text-[13px] font-medium text-[#0F172A] leading-snug">„${escapeHtml(activeQuote.quote)}”</p>
-                  <span class="text-[10px] font-mono text-[#64748B] block mt-0.5">${escapeHtml(activeQuote.author)}</span>
-                </div>
+            <div class="bg-white/90 border border-[#DBEAFE] rounded-xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="border-l-2 border-[#60A5FA] pl-3 min-w-0">
+                <p class="text-xs sm:text-[13px] font-semibold text-[#0F172A] leading-snug">„${escapeHtml(activeQuote.quote)}”</p>
+                <span class="text-[10px] font-mono text-[#64748B] block mt-0.5">${escapeHtml(activeQuote.author)}</span>
               </div>
               <button
                 type="button"
